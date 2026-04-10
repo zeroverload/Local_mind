@@ -1,0 +1,62 @@
+[
+  {
+    "question": "JMM 主要解决什么问题？",
+    "expected_keywords": ["可性", "原性", "有序性"],
+    "expected_source": "Java并发编程面试题.pdf"
+  },
+  {
+    "question": "volatile 主要解决什么问题？",
+    "expected_keywords": ["可性", "主内存", "缓存失效"],
+    "expected_source": "Java并发编程面试题.pdf"
+  },
+  {
+    "question": "为什么 volatile 不能保证原子性？",
+    "expected_keywords": ["i++", "读", "写回"],
+    "expected_source": "Java并发编程面试题.pdf"
+  },
+  {
+    "question": "synchronized 或 Lock 能保证什么？",
+    "expected_keywords": ["原性", "同时间只有个线程", "不会被打断"],
+    "expected_source": "Java并发编程面试题.pdf"
+  },
+  {
+    "question": "Java 多线程需要注意哪些问题？",
+    "expected_keywords": ["线程安全", "线程间通信", "线程池"],
+    "expected_source": "Java并发编程面试题.pdf"
+  },
+  {
+    "question": "Java 的线程和操作系统线程是什么关系？",
+    "expected_keywords": ["pthread_create", "1 对 1", "操作系统线程"],
+    "expected_source": "Java并发编程面试题.pdf"
+  },
+  {
+    "question": "保证数据一致性的方案有哪些？",
+    "expected_keywords": ["事务管理", "锁机制", "版本控制"],
+    "expected_source": "Java并发编程面试题.pdf"
+  },
+  {
+    "question": "线程创建方式有哪些？",
+    "expected_keywords": ["继承Thread类", "实现Runnable", "实现Callable", "线程池"],
+    "expected_source": "Java并发编程面试题.pdf"
+  },
+  {
+    "question": "sleep 和 wait 有什么区别？",
+    "expected_keywords": ["Thread类", "Object类", "释放锁", "notify"],
+    "expected_source": "Java并发编程面试题.pdf"
+  },
+  {
+    "question": "为什么单例用了 synchronized 还要加 volatile？",
+    "expected_keywords": ["指令重排序", "可性", "未完全初始化"],
+    "expected_source": "Java并发编程面试题.pdf"
+  },
+  {
+    "question": "3 个线程并发执行，1 个线程等待它们结束，怎么实现？",
+    "expected_keywords": ["CountDownLatch", "countDown", "await"],
+    "expected_source": "Java并发编程面试题.pdf"
+  },
+  {
+    "question": "两个线程同时对整型变量各加 50 次，结果可能是什么？",
+    "expected_keywords": ["50", "100", "num++", "不是原操作"],
+    "expected_source": "Java并发编程面试题.pdf"
+  }
+]

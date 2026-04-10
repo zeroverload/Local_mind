@@ -1,0 +1,9 @@
+streamlit
+agno>=2.2.10
+lancedb
+ollama
+pypdf
+python-docx
+python-pptx
+rank-bm25
+jieba

@@ -1,0 +1,238 @@
+{
+  "baseline": {
+    "mode": "baseline",
+    "total": 12,
+    "retrieval_hit_rate": 0.0,
+    "answer_hit_rate": 0.0,
+    "avg_latency_sec": 0.406,
+    "avg_retrieved_count": 0,
+    "details": [
+      {
+        "question": "JMM 主要解决什么问题？",
+        "rewritten_query": "JMM 主要解决什么问题？",
+        "retrieved_count": 0,
+        "retrieval_hit": false,
+        "answer_hit": false,
+        "latency_sec": 1.646,
+        "answer_preview": "本地笔记中未检索到直接相关内容，请补充更明确的笔记或换一种问法。"
+      },
+      {
+        "question": "volatile 主要解决什么问题？",
+        "rewritten_query": "volatile 主要解决什么问题？",
+        "retrieved_count": 0,
+        "retrieval_hit": false,
+        "answer_hit": false,
+        "latency_sec": 0.31,
+        "answer_preview": "本地笔记中未检索到直接相关内容，请补充更明确的笔记或换一种问法。"
+      },
+      {
+        "question": "为什么 volatile 不能保证原子性？",
+        "rewritten_query": "为什么 volatile 不能保证原子性？",
+        "retrieved_count": 0,
+        "retrieval_hit": false,
+        "answer_hit": false,
+        "latency_sec": 0.268,
+        "answer_preview": "本地笔记中未检索到直接相关内容，请补充更明确的笔记或换一种问法。"
+      },
+      {
+        "question": "synchronized 或 Lock 能保证什么？",
+        "rewritten_query": "synchronized 或 Lock 能保证什么？",
+        "retrieved_count": 0,
+        "retrieval_hit": false,
+        "answer_hit": false,
+        "latency_sec": 0.284,
+        "answer_preview": "本地笔记中未检索到直接相关内容，请补充更明确的笔记或换一种问法。"
+      },
+      {
+        "question": "Java 多线程需要注意哪些问题？",
+        "rewritten_query": "Java 多线程需要注意哪些问题？",
+        "retrieved_count": 0,
+        "retrieval_hit": false,
+        "answer_hit": false,
+        "latency_sec": 0.285,
+        "answer_preview": "本地笔记中未检索到直接相关内容，请补充更明确的笔记或换一种问法。"
+      },
+      {
+        "question": "Java 的线程和操作系统线程是什么关系？",
+        "rewritten_query": "Java 的线程和操作系统线程是什么关系？",
+        "retrieved_count": 0,
+        "retrieval_hit": false,
+        "answer_hit": false,
+        "latency_sec": 0.303,
+        "answer_preview": "本地笔记中未检索到直接相关内容，请补充更明确的笔记或换一种问法。"
+      },
+      {
+        "question": "保证数据一致性的方案有哪些？",
+        "rewritten_query": "保证数据一致性的方案有哪些？",
+        "retrieved_count": 0,
+        "retrieval_hit": false,
+        "answer_hit": false,
+        "latency_sec": 0.287,
+        "answer_preview": "本地笔记中未检索到直接相关内容，请补充更明确的笔记或换一种问法。"
+      },
+      {
+        "question": "线程创建方式有哪些？",
+        "rewritten_query": "线程创建方式有哪些？",
+        "retrieved_count": 0,
+        "retrieval_hit": false,
+        "answer_hit": false,
+        "latency_sec": 0.301,
+        "answer_preview": "本地笔记中未检索到直接相关内容，请补充更明确的笔记或换一种问法。"
+      },
+      {
+        "question": "sleep 和 wait 有什么区别？",
+        "rewritten_query": "sleep 和 wait 有什么区别？",
+        "retrieved_count": 0,
+        "retrieval_hit": false,
+        "answer_hit": false,
+        "latency_sec": 0.282,
+        "answer_preview": "本地笔记中未检索到直接相关内容，请补充更明确的笔记或换一种问法。"
+      },
+      {
+        "question": "为什么单例用了 synchronized 还要加 volatile？",
+        "rewritten_query": "为什么单例用了 synchronized 还要加 volatile？",
+        "retrieved_count": 0,
+        "retrieval_hit": false,
+        "answer_hit": false,
+        "latency_sec": 0.279,
+        "answer_preview": "本地笔记中未检索到直接相关内容，请补充更明确的笔记或换一种问法。"
+      },
+      {
+        "question": "3 个线程并发执行，1 个线程等待它们结束，怎么实现？",
+        "rewritten_query": "3 个线程并发执行，1 个线程等待它们结束，怎么实现？",
+        "retrieved_count": 0,
+        "retrieval_hit": false,
+        "answer_hit": false,
+        "latency_sec": 0.316,
+        "answer_preview": "本地笔记中未检索到直接相关内容，请补充更明确的笔记或换一种问法。"
+      },
+      {
+        "question": "两个线程同时对整型变量各加 50 次，结果可能是什么？",
+        "rewritten_query": "两个线程同时对整型变量各加 50 次，结果可能是什么？",
+        "retrieved_count": 0,
+        "retrieval_hit": false,
+        "answer_hit": false,
+        "latency_sec": 0.311,
+        "answer_preview": "本地笔记中未检索到直接相关内容，请补充更明确的笔记或换一种问法。"
+      }
+    ]
+  },
+  "current": {
+    "mode": "current",
+    "total": 12,
+    "retrieval_hit_rate": 0.0,
+    "answer_hit_rate": 0.0,
+    "avg_latency_sec": 2.321,
+    "avg_retrieved_count": 0,
+    "details": [
+      {
+        "question": "JMM 主要解决什么问题？",
+        "rewritten_query": "JMM 主要解决什么问题？",
+        "retrieved_count": 0,
+        "retrieval_hit": false,
+        "answer_hit": false,
+        "latency_sec": 0.842,
+        "answer_preview": "本地笔记中未检索到直接相关内容，请补充更明确的笔记或换一种问法。"
+      },
+      {
+        "question": "volatile 主要解决什么问题？",
+        "rewritten_query": "volatile主要解决的两个主要问题：",
+        "retrieved_count": 0,
+        "retrieval_hit": false,
+        "answer_hit": false,
+        "latency_sec": 11.263,
+        "answer_preview": "本地笔记中未检索到直接相关内容，请补充更明确的笔记或换一种问法。"
+      },
+      {
+        "question": "为什么 volatile 不能保证原子性？",
+        "rewritten_query": "volatile 不能保证原子性，因为它在读时将刷新值，但不一定在写入时即可生效。",
+        "retrieved_count": 0,
+        "retrieval_hit": false,
+        "answer_hit": false,
+        "latency_sec": 3.425,
+        "answer_preview": "本地笔记中未检索到直接相关内容，请补充更明确的笔记或换一种问法。"
+      },
+      {
+        "question": "synchronized 或 Lock 能保证什么？",
+        "rewritten_query": "Mutex能保证互斥。",
+        "retrieved_count": 0,
+        "retrieval_hit": false,
+        "answer_hit": false,
+        "latency_sec": 1.78,
+        "answer_preview": "本地笔记中未检索到直接相关内容，请补充更明确的笔记或换一种问法。"
+      },
+      {
+        "question": "Java 多线程需要注意哪些问题？",
+        "rewritten_query": "Java多线程需要注意的关键问题：线程安全、死锁、信号量等。",
+        "retrieved_count": 0,
+        "retrieval_hit": false,
+        "answer_hit": false,
+        "latency_sec": 2.973,
+        "answer_preview": "本地笔记中未检索到直接相关内容，请补充更明确的笔记或换一种问法。"
+      },
+      {
+        "question": "Java 的线程和操作系统线程是什么关系？",
+        "rewritten_query": "Java 的线程和操作系统线程是什么关系？",
+        "retrieved_count": 0,
+        "retrieval_hit": false,
+        "answer_hit": false,
+        "latency_sec": 0.288,
+        "answer_preview": "本地笔记中未检索到直接相关内容，请补充更明确的笔记或换一种问法。"
+      },
+      {
+        "question": "保证数据一致性的方案有哪些？",
+        "rewritten_query": "保证数据一致性的方案有哪些？",
+        "retrieved_count": 0,
+        "retrieval_hit": false,
+        "answer_hit": false,
+        "latency_sec": 0.311,
+        "answer_preview": "本地笔记中未检索到直接相关内容，请补充更明确的笔记或换一种问法。"
+      },
+      {
+        "question": "线程创建方式有哪些？",
+        "rewritten_query": "线程创建方式有哪些？",
+        "retrieved_count": 0,
+        "retrieval_hit": false,
+        "answer_hit": false,
+        "latency_sec": 0.302,
+        "answer_preview": "本地笔记中未检索到直接相关内容，请补充更明确的笔记或换一种问法。"
+      },
+      {
+        "question": "sleep 和 wait 有什么区别？",
+        "rewritten_query": "sleep 和 wait 的主要区别在于 sleep 用于等待指定的时间，wait 则用于接收或返回给定的值。",
+        "retrieved_count": 0,
+        "retrieval_hit": false,
+        "answer_hit": false,
+        "latency_sec": 3.407,
+        "answer_preview": "本地笔记中未检索到直接相关内容，请补充更明确的笔记或换一种问法。"
+      },
+      {
+        "question": "为什么单例用了 synchronized 还要加 volatile？",
+        "rewritten_query": "在Java中，使用synchronized和volatile的原因、作用以及区别?",
+        "retrieved_count": 0,
+        "retrieval_hit": false,
+        "answer_hit": false,
+        "latency_sec": 2.688,
+        "answer_preview": "本地笔记中未检索到直接相关内容，请补充更明确的笔记或换一种问法。"
+      },
+      {
+        "question": "3 个线程并发执行，1 个线程等待它们结束，怎么实现？",
+        "rewritten_query": "3 个线程并发执行，1 个线程等待它们结束，怎么实现？",
+        "retrieved_count": 0,
+        "retrieval_hit": false,
+        "answer_hit": false,
+        "latency_sec": 0.266,
+        "answer_preview": "本地笔记中未检索到直接相关内容，请补充更明确的笔记或换一种问法。"
+      },
+      {
+        "question": "两个线程同时对整型变量各加 50 次，结果可能是什么？",
+        "rewritten_query": "两个线程同时对整型变量各加 50 次，结果可能是什么？",
+        "retrieved_count": 0,
+        "retrieval_hit": false,
+        "answer_hit": false,
+        "latency_sec": 0.312,
+        "answer_preview": "本地笔记中未检索到直接相关内容，请补充更明确的笔记或换一种问法。"
+      }
+    ]
+  }
+}
