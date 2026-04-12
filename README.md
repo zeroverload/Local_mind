@@ -130,7 +130,9 @@ This design improves both **retrieval precision** and **system robustness** unde
 ```text
 Local_mind/
 ├── local_mind.py          # Main Streamlit application
-├── test.py                # Offline evaluation script for retrieval / response metrics
+├── test/
+│   ├── retrieval_eval.py  # Retrieval pipeline evaluation script
+│   └── eval_dataset.json  # Retrieval evaluation dataset
 ├── requirements.txt       # Project dependencies
 ├── README.md              # Project documentation
 ├── docs/                  # Example source documents
@@ -197,10 +199,10 @@ If `py` is unavailable on your machine, replace `py -3` with `python`.
 
 ## Evaluation and Quantification
 
-This repository includes an evaluation script:
+This repository includes a retrieval-focused evaluation script:
 
 ```bash
-python test.py --dataset eval_dataset.json --mode both
+python test/retrieval_eval.py --dataset test/eval_dataset.json
 ```
 
 For Windows native execution, use:
@@ -212,20 +214,22 @@ run_eval_windows.bat
 This will generate:
 
 - `retrieval_eval_result.json`
-- `full_eval_result.json`
 
-The script is designed to help quantify project outcomes for resumes, reports, or optimization comparisons.
+The script is designed to quantify the retrieval chain itself rather than answer generation.
 
 ### Supported Metrics
 
 - **Retrieval Hit Rate**: whether the expected note content appears in retrieved chunks
-- **Answer Accuracy**: whether the final answer contains expected keywords
-- **Average Latency**: end-to-end response time per question
+- **Source Hit Rate**: whether the expected source document is retrieved
+- **MRR**: ranking quality of the first relevant retrieved chunk
+- **Average Latency**: end-to-end retrieval latency per question
 - **Average Retrieved Chunks**: average number of returned chunks
+- **Vector Contribution Rate**: how often vector retrieval participates in the final top-k
+- **Fallback Usage Rate**: how often keyword fallback is needed
 
 ### Recommended Dataset Format
 
-Create an evaluation file such as `eval_dataset.json`:
+Create an evaluation file such as `test/eval_dataset.json`:
 
 ```json
 [
@@ -244,16 +248,17 @@ Create an evaluation file such as `eval_dataset.json`:
 
 ### Suggested Benchmarking Method
 
-Run two modes and compare the result:
+Run three retrieval modes and compare the result:
 
-- **baseline**: original query without query rewriting
-- **current**: current full pipeline with rewriting and memory-aware answering
+- `bm25_only`: lexical baseline
+- `hybrid_no_rewrite`: BM25 + vector hybrid retrieval without rewrite
+- `pipeline`: query rewrite + hybrid retrieval + keyword fallback
 
 This allows you to write quantified results such as:
 
 - retrieval hit rate improved from `62%` to `81%`
-- average latency reduced from `8.1s` to `5.3s`
-- answer accuracy increased from `58%` to `76%`
+- MRR improved from `0.41` to `0.69`
+- long-tail / complex query recall improved from `58%` to `79%`
 
 ---
 

@@ -1,0 +1,136 @@
+[
+  {
+    "category": "direct",
+    "question": "JMM 主要解决什么问题？",
+    "expected_keywords": ["可性", "原性", "有序性"],
+    "expected_source": "Java并发编程面试题.pdf"
+  },
+  {
+    "category": "direct",
+    "question": "volatile 主要解决什么问题？",
+    "expected_keywords": ["可性", "主内存", "缓存失效"],
+    "expected_source": "Java并发编程面试题.pdf"
+  },
+  {
+    "category": "context_dependent",
+    "session_summary": "最近一直在讨论 volatile 的作用、可见性以及它在并发里的局限，尤其在说它解决不了 i++ 这类复合操作。",
+    "session_messages": [
+      {
+        "role": "user",
+        "content": "前面说 volatile 主要解决的是可见性，不是所有线程安全问题。"
+      },
+      {
+        "role": "assistant",
+        "content": "对，像 i++ 这种读改写组合操作，它并不能靠自己保证正确。"
+      }
+    ],
+    "question": "那前面这个为什么搞不定 i++？",
+    "expected_keywords": ["i++", "读", "写回"],
+    "expected_source": "Java并发编程面试题.pdf"
+  },
+  {
+    "category": "direct",
+    "question": "synchronized 或 Lock 能保证什么？",
+    "expected_keywords": ["原性", "同时间只有个线程", "不会被打断"],
+    "expected_source": "Java并发编程面试题.pdf"
+  },
+  {
+    "category": "long_tail",
+    "question": "Java 多线程开发里，除了共享变量竞争，还得额外注意哪些协作和资源管理问题？",
+    "expected_keywords": ["线程安全", "线程间通信", "线程池"],
+    "expected_source": "Java并发编程面试题.pdf"
+  },
+  {
+    "category": "long_tail",
+    "question": "JVM 里创建出来的线程，底层和宿主机线程模型到底是什么关系？",
+    "expected_keywords": ["pthread_create", "1 对 1", "操作系统线程"],
+    "expected_source": "Java并发编程面试题.pdf"
+  },
+  {
+    "category": "long_tail",
+    "question": "如果我要避免并发更新把数据搞乱，常见的保证一致性的手段都有哪些？",
+    "expected_keywords": ["事务管理", "锁机制", "版本控制"],
+    "expected_source": "Java并发编程面试题.pdf"
+  },
+  {
+    "category": "long_tail",
+    "question": "Java 里启动并发任务通常有哪些写法，除了直接 new Thread 之外还有哪些？",
+    "expected_keywords": ["继承Thread类", "实现Runnable", "实现Callable", "线程池"],
+    "expected_source": "Java并发编程面试题.pdf"
+  },
+  {
+    "category": "complex",
+    "session_summary": "上一轮在对比线程阻塞相关 API，重点提到了 sleep 和 wait 都会让线程暂停。",
+    "session_messages": [
+      {
+        "role": "user",
+        "content": "sleep 和 wait 都会让线程停一下。"
+      },
+      {
+        "role": "assistant",
+        "content": "是，但它们背后的归属类、锁行为和被唤醒方式并不一样。"
+      }
+    ],
+    "question": "这俩在归属类、锁行为和被唤醒方式上到底差在哪？",
+    "expected_keywords": ["Thread类", "Object类", "释放锁", "notify"],
+    "expected_source": "Java并发编程面试题.pdf"
+  },
+  {
+    "category": "context_dependent",
+    "session_summary": "前文一直在讨论双重检查锁单例，以及 synchronized 保证创建过程的线程安全。",
+    "session_messages": [
+      {
+        "role": "user",
+        "content": "双重检查锁里不是已经有 synchronized 了吗？"
+      },
+      {
+        "role": "assistant",
+        "content": "有，但那个实例字段通常还会再加一个修饰符。"
+      }
+    ],
+    "question": "那这里少了那个修饰符会出什么问题？",
+    "expected_keywords": ["指令重排序", "可性", "未完全初始化"],
+    "expected_source": "Java并发编程面试题.pdf"
+  },
+  {
+    "category": "context_dependent",
+    "session_summary": "现在讨论的是多个线程之间的协作和等待机制。",
+    "session_messages": [
+      {
+        "role": "user",
+        "content": "我想让几个线程并发跑，但后面还有一个必须等它们都结束。"
+      },
+      {
+        "role": "assistant",
+        "content": "这种通常要用一个并发同步工具来做汇合等待。"
+      }
+    ],
+    "question": "那这种汇合等待一般用哪个并发工具？",
+    "expected_keywords": ["CountDownLatch", "countDown", "await"],
+    "expected_source": "Java并发编程面试题.pdf"
+  },
+  {
+    "category": "long_tail",
+    "question": "并发里那个讲主内存和工作内存交互规则的模型，核心是在处理哪三类问题？",
+    "expected_keywords": ["可性", "原性", "有序性"],
+    "expected_source": "Java并发编程面试题.pdf"
+  },
+  {
+    "category": "long_tail",
+    "question": "如果不想频繁创建销毁线程，又希望任务能排队和复用工作线程，通常会推荐哪种机制？",
+    "expected_keywords": ["线程池", "任务排队", "复用"],
+    "expected_source": "Java并发编程面试题.pdf"
+  },
+  {
+    "category": "complex",
+    "question": "那个能同时保证创建时互斥、又避免把半初始化对象暴露出去的单例写法，关键依赖哪两个并发手段配合？",
+    "expected_keywords": ["synchronized", "volatile", "未完全初始化"],
+    "expected_source": "Java并发编程面试题.pdf"
+  },
+  {
+    "category": "complex",
+    "question": "两个线程都对同一个整数各执行 50 次自增，在没有同步保护时最后结果为什么不一定是 100，范围可能落在哪？",
+    "expected_keywords": ["50", "100", "num++", "不是原操作"],
+    "expected_source": "Java并发编程面试题.pdf"
+  }
+]

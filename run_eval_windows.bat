@@ -11,13 +11,9 @@ if %errorlevel%==0 (
 )
 
 set "DATASET=%~1"
-if "%DATASET%"=="" set "DATASET=eval_dataset.json"
+if "%DATASET%"=="" set "DATASET=test/eval_dataset.json"
 
-echo Running offline retrieval evaluation with %PY_CMD%
-%PY_CMD% test_retrieval.py --dataset "%DATASET%" --output retrieval_eval_result.json
-
-echo.
-echo Running full pipeline evaluation with %PY_CMD%
-%PY_CMD% test.py --dataset "%DATASET%" --mode both --output full_eval_result.json
+echo Running retrieval pipeline evaluation with %PY_CMD%
+%PY_CMD% test/retrieval_eval.py --dataset "%DATASET%" --output retrieval_eval_result.json
 
 endlocal

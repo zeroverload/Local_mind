@@ -53,6 +53,7 @@ except ImportError:
                 id: str = field(default_factory=lambda: str(uuid.uuid4()))
                 meta_data: Dict[str, Any] = field(default_factory=dict)
                 name: str = ""
+                embedding: Optional[List[float]] = None
 
 try:
     from agno.knowledge.embedder.ollama import OllamaEmbedder
@@ -199,6 +200,13 @@ def normalize_extracted_text(text: str) -> str:
 
 def _is_cjk(text: str) -> bool:
     return any("\u4e00" <= ch <= "\u9fff" for ch in text or "")
+
+
+def log_retrieval_status(query: str, vec_count: int, bm25_count: int, final_count: int) -> None:
+    print(
+        f"[retrieval] query={query!r} vector={vec_count} bm25={bm25_count} final={final_count}",
+        flush=True,
+    )
 
 
 def tokenize(text: str) -> List[str]:
@@ -385,10 +393,14 @@ def insert_note_to_vectordb(vdb: Optional[LanceDb], note: Dict[str, Any]) -> int
     if vdb is None or EMBEDDER is None:
         return 0
 
-    docs = [
-        Document(
+    docs = []
+    for chunk in note.get("chunks", []):
+        text = chunk.get("text", "").strip()
+        if not text:
+            continue
+        doc = Document(
             id=chunk["chunk_id"],
-            content=chunk["text"],
+            content=text,
             meta_data={
                 "note_id": chunk["note_id"],
                 "chunk_id": chunk["chunk_id"],
@@ -397,9 +409,13 @@ def insert_note_to_vectordb(vdb: Optional[LanceDb], note: Dict[str, Any]) -> int
                 "title": chunk.get("title", ""),
             },
         )
-        for chunk in note.get("chunks", [])
-        if chunk.get("text", "").strip()
-    ]
+        # Newer agno/lancedb adapters may expect each document to carry an embedding.
+        if not hasattr(doc, "embedding") or getattr(doc, "embedding", None) is None:
+            try:
+                setattr(doc, "embedding", EMBEDDER.get_embedding(text))
+            except Exception:
+                pass
+        docs.append(doc)
     if not docs:
         return 0
 
@@ -410,15 +426,19 @@ def insert_note_to_vectordb(vdb: Optional[LanceDb], note: Dict[str, Any]) -> int
         else:
             vdb.upsert(documents=docs)
         return len(docs)
-    except Exception:
-        pass
+    except Exception as exc:
+        print(f"[vectordb] upsert failed: {exc}", flush=True)
 
     try:
+        sig = inspect.signature(vdb.insert)
         for doc in docs:
-            vdb.insert(documents=[doc])
+            if "content_hash" in sig.parameters:
+                vdb.insert(documents=[doc], content_hash=[content_hash(doc.content)])
+            else:
+                vdb.insert(documents=[doc])
         return len(docs)
-    except Exception:
-        pass
+    except Exception as exc:
+        print(f"[vectordb] insert failed: {exc}", flush=True)
 
     try:
         import lancedb
@@ -439,12 +459,91 @@ def insert_note_to_vectordb(vdb: Optional[LanceDb], note: Dict[str, Any]) -> int
             )
         db = lancedb.connect(LANCEDB_URI)
         if TABLE_NOTES in db.table_names():
-            db.open_table(TABLE_NOTES).add(rows)
+            table = db.open_table(TABLE_NOTES)
+            schema_names = set(getattr(getattr(table, "schema", None), "names", []) or [])
+            if not schema_names:
+                table.add(rows)
+            else:
+                field_alias = {"content": ["content", "text", "document"]}
+                normalized_rows = []
+                for row in rows:
+                    normalized: Dict[str, Any] = {}
+                    for key, value in row.items():
+                        if key in schema_names:
+                            normalized[key] = value
+                            continue
+                        if key in field_alias:
+                            target = next((candidate for candidate in field_alias[key] if candidate in schema_names), None)
+                            if target is not None:
+                                normalized[target] = value
+                    if normalized:
+                        normalized_rows.append(normalized)
+                if not normalized_rows:
+                    raise ValueError(f"no compatible fields with existing schema: {sorted(schema_names)}")
+                table.add(normalized_rows)
         else:
             db.create_table(TABLE_NOTES, data=rows)
         return len(rows)
-    except Exception:
+    except Exception as exc:
+        print(f"[vectordb] lancedb fallback failed: {exc}", flush=True)
         return 0
+
+
+def vector_db_stats() -> Dict[str, Any]:
+    stats = {"table_exists": False, "row_count": 0, "error": ""}
+    try:
+        import lancedb
+
+        db = lancedb.connect(LANCEDB_URI)
+        table_names = set(db.table_names())
+        if TABLE_NOTES not in table_names:
+            return stats
+        stats["table_exists"] = True
+        table = db.open_table(TABLE_NOTES)
+
+        # Compatible row-count probing across lancedb versions.
+        for attr in ("count_rows", "count"):
+            if hasattr(table, attr):
+                candidate = getattr(table, attr)
+                count = int(candidate() if callable(candidate) else candidate)
+                stats["row_count"] = max(0, count)
+                return stats
+
+        if hasattr(table, "to_pandas"):
+            stats["row_count"] = len(table.to_pandas())
+            return stats
+        if hasattr(table, "to_arrow"):
+            stats["row_count"] = table.to_arrow().num_rows
+            return stats
+    except Exception as exc:
+        stats["error"] = str(exc)
+    return stats
+
+
+def rebuild_vector_index_from_notes(vdb: Optional[LanceDb], notes: Sequence[Dict[str, Any]]) -> Tuple[int, int]:
+    inserted_total = 0
+    failed_notes = 0
+    for note in notes:
+        inserted = insert_note_to_vectordb(vdb, note)
+        if inserted <= 0 and note.get("chunks"):
+            failed_notes += 1
+        inserted_total += max(inserted, 0)
+    return inserted_total, failed_notes
+
+
+def reset_vector_table() -> Optional[str]:
+    try:
+        import lancedb
+
+        db = lancedb.connect(LANCEDB_URI)
+        if TABLE_NOTES in db.table_names():
+            try:
+                db.drop_table(TABLE_NOTES)
+            except TypeError:
+                db.drop_table(TABLE_NOTES, ignore_missing=True)
+        return None
+    except Exception as exc:
+        return str(exc)
 
 
 def build_bm25_index(notes: Sequence[Dict[str, Any]]) -> Tuple[Optional[Any], List[Dict[str, Any]]]:
@@ -459,9 +558,51 @@ def build_bm25_index(notes: Sequence[Dict[str, Any]]) -> Tuple[Optional[Any], Li
     return BM25Okapi(corpus), chunks
 
 
+def _vector_search_direct_lancedb(query: str, top_k: int = VECTOR_TOP_K) -> List[Dict[str, Any]]:
+    """Direct LanceDB vector search fallback to avoid adapter incompatibilities."""
+    if not query.strip() or EMBEDDER is None:
+        return []
+    try:
+        import lancedb
+
+        db = lancedb.connect(LANCEDB_URI)
+        if TABLE_NOTES not in db.table_names():
+            return []
+        table = db.open_table(TABLE_NOTES)
+        query_vec = EMBEDDER.get_embedding(query)
+        rows = table.search(query_vec).limit(top_k).to_list()
+    except Exception:
+        return []
+
+    results: List[Dict[str, Any]] = []
+    for row in rows or []:
+        text = row.get("content") or row.get("text") or row.get("document") or ""
+        distance = float(row.get("_distance", 0.0) or 0.0)
+        score = 1.0 / (1.0 + max(distance, 0.0))
+        results.append(
+            {
+                "text": text,
+                "note_id": row.get("note_id"),
+                "chunk_id": row.get("chunk_id"),
+                "source": row.get("source"),
+                "title": row.get("title", ""),
+                "score_vec": score,
+                "score_bm25": 0.0,
+                "modes": {"vector"},
+            }
+        )
+    return results
+
+
 def vector_search(vdb: Optional[LanceDb], query: str, top_k: int = VECTOR_TOP_K) -> List[Dict[str, Any]]:
     if vdb is None or not query.strip():
         return []
+
+    # Prefer direct LanceDB path first to avoid adapter version differences and noisy logs.
+    direct_results = _vector_search_direct_lancedb(query, top_k)
+    if direct_results:
+        return direct_results
+
     try:
         docs = vdb.search(query=query, limit=top_k)
     except TypeError:
@@ -564,7 +705,9 @@ def hybrid_retrieve(
         item["match"] = "+".join(sorted(item["modes"]))
 
     ranked = sorted(fused.values(), key=lambda row: row["score"], reverse=True)
-    return ranked[:top_k]
+    final_results = ranked[:top_k]
+    log_retrieval_status(query, len(vec_results), len(bm25_results), len(final_results))
+    return final_results
 
 
 def keyword_fallback_retrieve(
@@ -962,12 +1105,31 @@ with st.sidebar:
     st.divider()
     st.subheader("🔎 检索状态")
     total_chunks = sum(len(note.get("chunks", [])) for note in notes)
-    col1, col2 = st.columns(2)
+    vstats = vector_db_stats()
+    col1, col2, col3 = st.columns(3)
     col1.metric("笔记数", len(notes))
     col2.metric("分块数", total_chunks)
+    col3.metric("向量行数", vstats.get("row_count", 0))
     st.caption(f"BM25: {'已启用' if HAS_BM25 else '未安装 rank_bm25'}")
+    if vstats.get("error"):
+        st.warning(f"向量库状态检查失败：{vstats['error']}")
+    elif vstats.get("table_exists") and vstats.get("row_count", 0) == 0:
+        st.warning("向量表存在但行数为 0，当前检索会退化为 BM25/关键词兜底。")
+
     if st.button("🔄 重建 BM25", use_container_width=True):
         st.session_state.needs_rebuild = True
+        st.rerun()
+    if st.button("🧱 重建向量索引", use_container_width=True):
+        with st.spinner("正在根据 notes.jsonl 重建向量索引..."):
+            reset_error = reset_vector_table()
+            if reset_error:
+                st.error(f"清理旧向量表失败：{reset_error}")
+                st.stop()
+            inserted_total, failed_notes = rebuild_vector_index_from_notes(vdb, notes)
+        if failed_notes > 0:
+            st.warning(f"重建完成：写入 {inserted_total} 条向量，失败笔记 {failed_notes} 条。")
+        else:
+            st.success(f"重建完成：写入 {inserted_total} 条向量。")
         st.rerun()
 
     st.divider()

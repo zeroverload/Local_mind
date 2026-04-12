@@ -2,236 +2,236 @@
   "baseline": {
     "mode": "baseline",
     "total": 12,
-    "retrieval_hit_rate": 0.0,
-    "answer_hit_rate": 0.0,
-    "avg_latency_sec": 0.406,
-    "avg_retrieved_count": 0,
+    "retrieval_hit_rate": 1.0,
+    "answer_hit_rate": 0.5833,
+    "avg_latency_sec": 70.061,
+    "avg_retrieved_count": 4,
     "details": [
       {
         "question": "JMM 主要解决什么问题？",
         "rewritten_query": "JMM 主要解决什么问题？",
-        "retrieved_count": 0,
-        "retrieval_hit": false,
-        "answer_hit": false,
-        "latency_sec": 1.646,
-        "answer_preview": "本地笔记中未检索到直接相关内容，请补充更明确的笔记或换一种问法。"
+        "retrieved_count": 4,
+        "retrieval_hit": true,
+        "answer_hit": true,
+        "latency_sec": 62.21,
+        "answer_preview": "JMM 主要解决的是多线程并发问题中的可性、原性和有序性。 \n\n- 可性：保证多线程环境下对共享变量的读取结果是准确的。\n- 原性：保证多线程环境下对共享变量的写入结果是原子的，也就是说不能被打断或中断。\n- 有序性：保证在多线程环境下，执行顺序按照你的理解而不是编译器或者 CPU 的调整排列。"
       },
       {
         "question": "volatile 主要解决什么问题？",
         "rewritten_query": "volatile 主要解决什么问题？",
-        "retrieved_count": 0,
-        "retrieval_hit": false,
+        "retrieved_count": 4,
+        "retrieval_hit": true,
         "answer_hit": false,
-        "latency_sec": 0.31,
-        "answer_preview": "本地笔记中未检索到直接相关内容，请补充更明确的笔记或换一种问法。"
+        "latency_sec": 108.034,
+        "answer_preview": "根据提供的召回笔记来回答问题。\n\n1. volatile 主要解决什么问题？\nvolatile 主要解决变量在多线程环境下的可性和有序性问题。它确保了变量的修改对其他线程是可的，并且可以防止指令重排序优化导致的问题。\n\n2. #volatile可以保证线程安全吗？\n答案：No，volatile 可以保证变量的可性和有序性，但不能 guarantee 线程安全。它不能保证多个线程对同一个共享资源的访"
       },
       {
         "question": "为什么 volatile 不能保证原子性？",
         "rewritten_query": "为什么 volatile 不能保证原子性？",
-        "retrieved_count": 0,
-        "retrieval_hit": false,
+        "retrieved_count": 4,
+        "retrieval_hit": true,
         "answer_hit": false,
-        "latency_sec": 0.268,
-        "answer_preview": "本地笔记中未检索到直接相关内容，请补充更明确的笔记或换一种问法。"
+        "latency_sec": 52.53,
+        "answer_preview": "基于提供的召回笔记，答案是：\n\nvolatile-keyword不能保证原子性。\n\n解释：volatile-keyword主要解决的是可见性问题，而不是原子性问题。即使volatile关键字保证了变量的可见性，也不能保证变量的原始状态或线程安全性。"
       },
       {
         "question": "synchronized 或 Lock 能保证什么？",
         "rewritten_query": "synchronized 或 Lock 能保证什么？",
-        "retrieved_count": 0,
-        "retrieval_hit": false,
+        "retrieved_count": 4,
+        "retrieval_hit": true,
         "answer_hit": false,
-        "latency_sec": 0.284,
-        "answer_preview": "本地笔记中未检索到直接相关内容，请补充更明确的笔记或换一种问法。"
+        "latency_sec": 77.093,
+        "answer_preview": "根据提供的召回笔记，我可以回答以下问题：\n\n1. synchronized 或 Lock 能保证什么？\n答案：能够保证多线程访问共享资源时的互斥性，即同时刻只允许一个线程访问共享资源。\n\n2. volatile 能够 guarantee 线程安全吗？\n答案：不能保证线程安全。volatile 只能保证变量的可性和有序性，不能保证线程安全。\n\n3. volatile 和 synchronized 的"
       },
       {
         "question": "Java 多线程需要注意哪些问题？",
         "rewritten_query": "Java 多线程需要注意哪些问题？",
-        "retrieved_count": 0,
-        "retrieval_hit": false,
-        "answer_hit": false,
-        "latency_sec": 0.285,
-        "answer_preview": "本地笔记中未检索到直接相关内容，请补充更明确的笔记或换一种问法。"
+        "retrieved_count": 4,
+        "retrieval_hit": true,
+        "answer_hit": true,
+        "latency_sec": 70.839,
+        "answer_preview": "根据提供的召回笔记，Java 多线程需要注意以下问题：\n\n1.  **线程安全问题**：多个线程同时操作共享数据时可能出现错误，如两个线程同时给一个变量加 1，原本该加 2，结果可能只加了 1。这需要使用关键字 `synchronized`、`Lock` 锁等机制来保证同一时间只有一个线程操作共享数据。\n2.  **线程间通信**：线程需要协作时，如一个线程产生数据，另一个线程消费数据，需要通过 "
       },
       {
         "question": "Java 的线程和操作系统线程是什么关系？",
         "rewritten_query": "Java 的线程和操作系统线程是什么关系？",
-        "retrieved_count": 0,
-        "retrieval_hit": false,
+        "retrieved_count": 4,
+        "retrieval_hit": true,
         "answer_hit": false,
-        "latency_sec": 0.303,
-        "answer_preview": "本地笔记中未检索到直接相关内容，请补充更明确的笔记或换一种问法。"
+        "latency_sec": 87.638,
+        "answer_preview": "根据提供的召回笔记，回答以下问题：\n\n1.  Java 的线程和操作系统线程是什么关系？\n\n   根据Java的原理，Java程序创建的线程实际上是与操作系统线程的对应关系。每个Java线程都是一个独立的CPU资源，它可以被调度到 CPU 运行。这意味着，Java线程可以提供更高的并发性，并且可以利用多核CPU的优势。\n\n2.  #java多线程是什么？\n\n   多线程是指 Java程序中创建多个"
       },
       {
         "question": "保证数据一致性的方案有哪些？",
         "rewritten_query": "保证数据一致性的方案有哪些？",
-        "retrieved_count": 0,
-        "retrieval_hit": false,
-        "answer_hit": false,
-        "latency_sec": 0.287,
-        "answer_preview": "本地笔记中未检索到直接相关内容，请补充更明确的笔记或换一种问法。"
+        "retrieved_count": 4,
+        "retrieval_hit": true,
+        "answer_hit": true,
+        "latency_sec": 72.444,
+        "answer_preview": "根据提供的召回笔记，以下是对保证数据一致性的方案和解决方案：\n\n1.  **关键字、ReentrantLock 或其他锁机制**：使用这些机制来控制并发访问，从而避免并发操作导致数据不一致。\n2.  **版本控制**: 通过乐观锁的方式，在更新数据时记录数据的版本信息，从而避免同时对同数据进行修改，进而保证数据的一致性。\n3.  **事务管理**：使用数据库事务来确保组数据的操作要么全部成功提交，"
       },
       {
         "question": "线程创建方式有哪些？",
         "rewritten_query": "线程创建方式有哪些？",
-        "retrieved_count": 0,
-        "retrieval_hit": false,
-        "answer_hit": false,
-        "latency_sec": 0.301,
-        "answer_preview": "本地笔记中未检索到直接相关内容，请补充更明确的笔记或换一种问法。"
+        "retrieved_count": 4,
+        "retrieval_hit": true,
+        "answer_hit": true,
+        "latency_sec": 65.349,
+        "answer_preview": "根据提供的召回笔记，线程创建方式有以下几种：\n\n1.  **继承Thread类**：这是最直接的种式，定义一个类继承`java.lang.Thread`类，并重写其 `run()`方法，定义了线程执行的具体任务。创建该类的实例后，通过调用的 `start()`方法启动线程。优点是编写简单，如果需要访问当前线程，可以直接使用 `Thread.currentThread()`方法获得当前线程，缺点是不"
       },
       {
         "question": "sleep 和 wait 有什么区别？",
         "rewritten_query": "sleep 和 wait 有什么区别？",
-        "retrieved_count": 0,
-        "retrieval_hit": false,
+        "retrieved_count": 4,
+        "retrieval_hit": true,
         "answer_hit": false,
-        "latency_sec": 0.282,
-        "answer_preview": "本地笔记中未检索到直接相关内容，请补充更明确的笔记或换一种问法。"
+        "latency_sec": 65.09,
+        "answer_preview": "根据提供的召回笔记，sleep 和 wait 的区别如下：\n\n1. sleep 会释放 CPU，但不会释放持有的锁。\n2. wait 必须在同步块或同步法内调（即线程需持有该对象的锁），否则抛出 IllegalMonitorStateException。\n3. sleep() 和 wait()所属类 Thread 类（静态法）和 Object 类（实例法）。\n4. notify() 会唤醒个线程，"
       },
       {
         "question": "为什么单例用了 synchronized 还要加 volatile？",
         "rewritten_query": "为什么单例用了 synchronized 还要加 volatile？",
-        "retrieved_count": 0,
-        "retrieval_hit": false,
-        "answer_hit": false,
-        "latency_sec": 0.279,
-        "answer_preview": "本地笔记中未检索到直接相关内容，请补充更明确的笔记或换一种问法。"
+        "retrieved_count": 4,
+        "retrieval_hit": true,
+        "answer_hit": true,
+        "latency_sec": 54.512,
+        "answer_preview": "根据召回笔记的内容来回答问题：\n\n在单例对象中使用 synchronized 和 volatile 的原因是为了保证线程安全性和正确初始化。\n\nsynchronized 的关键字确保了在多线程环境下，只有一个线程能够进入同步块，这样可以避免多个线程同时创建多个单例对象。\n\nvolatile 确保了对象引的可性和创建过程的有序性，避免了由于指令重排序导致的错误。例如，在getInstance()方法"
       },
       {
         "question": "3 个线程并发执行，1 个线程等待它们结束，怎么实现？",
         "rewritten_query": "3 个线程并发执行，1 个线程等待它们结束，怎么实现？",
-        "retrieved_count": 0,
-        "retrieval_hit": false,
-        "answer_hit": false,
-        "latency_sec": 0.316,
-        "answer_preview": "本地笔记中未检索到直接相关内容，请补充更明确的笔记或换一种问法。"
+        "retrieved_count": 4,
+        "retrieval_hit": true,
+        "answer_hit": true,
+        "latency_sec": 69.411,
+        "answer_preview": "根据提供的召回笔记，实现 3 个线程并发执行，1 个线程等待它们结束的方法是使用 CountDownLatch。\n\n步骤如下：\n\n1. 创建一个 CountDownLatch 对象，并将计数器初始化为 3。\n2. 创建 3 个并发执行的线程，每个线程在任务结束时调 countDown() 法，将计数器减 1。\n3.创建第 4 个线程，使 await() 法等待计数器为 0，即等待其他 3 个线程完"
       },
       {
         "question": "两个线程同时对整型变量各加 50 次，结果可能是什么？",
         "rewritten_query": "两个线程同时对整型变量各加 50 次，结果可能是什么？",
-        "retrieved_count": 0,
-        "retrieval_hit": false,
-        "answer_hit": false,
-        "latency_sec": 0.311,
-        "answer_preview": "本地笔记中未检索到直接相关内容，请补充更明确的笔记或换一种问法。"
+        "retrieved_count": 4,
+        "retrieval_hit": true,
+        "answer_hit": true,
+        "latency_sec": 55.588,
+        "answer_preview": "根据提供的召回笔记，答案如下：\n\n当两个线程并发对同一个整型变量进行加 1 操作时，最终结果可能在 50 或 100 之间，而不是 100。这种情况是因为 Java 中的加 1 操作实际上是一个三个步骤的过程：读取变量的值、将值加 1、将新值写回变量。在多线程环境下，可能会出现线程安全问题，导致多个线程同时执行这些步骤，导致最终结果不正确。\n\n为了避免这种情况，可以使用 synchronized "
       }
     ]
   },
   "current": {
     "mode": "current",
     "total": 12,
-    "retrieval_hit_rate": 0.0,
-    "answer_hit_rate": 0.0,
-    "avg_latency_sec": 2.321,
-    "avg_retrieved_count": 0,
+    "retrieval_hit_rate": 1.0,
+    "answer_hit_rate": 0.5833,
+    "avg_latency_sec": 92.046,
+    "avg_retrieved_count": 4,
     "details": [
       {
         "question": "JMM 主要解决什么问题？",
         "rewritten_query": "JMM 主要解决什么问题？",
-        "retrieved_count": 0,
-        "retrieval_hit": false,
-        "answer_hit": false,
-        "latency_sec": 0.842,
-        "answer_preview": "本地笔记中未检索到直接相关内容，请补充更明确的笔记或换一种问法。"
+        "retrieved_count": 4,
+        "retrieval_hit": true,
+        "answer_hit": true,
+        "latency_sec": 94.99,
+        "answer_preview": "根据你的问题和提供的笔记，JMM（Java Memory Model）主要解决多线程并发问题中的三个关键问题：可性、原性和有序性。\n\n**可性（Availability）**\nJMM保证了多线程环境下对共享变量的可性。这包括防止读到的值与写入的值不一致的情况。在这种情况下，JM M 提供了 volatile 关键字，可以确保变量在每个线程中都以最新的值读取。\n\n**原性（Consistency）*"
       },
       {
         "question": "volatile 主要解决什么问题？",
-        "rewritten_query": "volatile主要解决的两个主要问题：",
-        "retrieved_count": 0,
-        "retrieval_hit": false,
+        "rewritten_query": "volatile 主要解决缓存数据的可靠性和可用性的问题。",
+        "retrieved_count": 4,
+        "retrieval_hit": true,
         "answer_hit": false,
-        "latency_sec": 11.263,
-        "answer_preview": "本地笔记中未检索到直接相关内容，请补充更明确的笔记或换一种问法。"
+        "latency_sec": 111.014,
+        "answer_preview": "根据你提供的信息，关于**volatile**主要解决缓存数据的可靠性和可用性的问题。\n\n但是，请注意，“volatile”不能保证线程安全。它主要解决的是变量在多线程环境下的可性和有序性问题，而不是线程安全性问题。对于线程安全性问题，通常需要使用其他机制，如**synchronized**、**Lock**等。\n\n**synchronized**和**volatile**的区别：\n\n*   **"
       },
       {
         "question": "为什么 volatile 不能保证原子性？",
-        "rewritten_query": "volatile 不能保证原子性，因为它在读时将刷新值，但不一定在写入时即可生效。",
-        "retrieved_count": 0,
-        "retrieval_hit": false,
+        "rewritten_query": "volatile 不能保证原子性，因为它不提供任何内存同步相关的线程安全保证。",
+        "retrieved_count": 4,
+        "retrieval_hit": true,
         "answer_hit": false,
-        "latency_sec": 3.425,
-        "answer_preview": "本地笔记中未检索到直接相关内容，请补充更明确的笔记或换一种问法。"
+        "latency_sec": 92.1,
+        "answer_preview": "根据你的问题和【召回笔记】，我可以给出以下回答：\n\n**volatile不能保证线程安全吗？**\n\n正确答案是：没有。volatile只能保证变量在多线程环境下的可性和有序性，确保了变量的修改对其他线程是可的，但是它无法 guarantee原子性。\n\n**volatile和synchronized较？**\n\n正确答案是：不同。synchronized提供了排他性的同步机制，可以保证线程安全和原子性"
       },
       {
         "question": "synchronized 或 Lock 能保证什么？",
-        "rewritten_query": "Mutex能保证互斥。",
-        "retrieved_count": 0,
-        "retrieval_hit": false,
+        "rewritten_query": "lock保证线程是否被占用。",
+        "retrieved_count": 4,
+        "retrieval_hit": true,
         "answer_hit": false,
-        "latency_sec": 1.78,
-        "answer_preview": "本地笔记中未检索到直接相关内容，请补充更明确的笔记或换一种问法。"
+        "latency_sec": 103.839,
+        "answer_preview": "根据用户问题和相关笔记，以下是答案：\n\n synchronized 或 Lock 能够保证什么？\n\nsynchronized 或 Lock 是用于多线程时期处理共享资源和变量的一种机制，它能够防止同时 multiple access shared resources 和变量，确保数据的原子性。\n\n这可以通过以下方式实现：\n\n1.  ** CAS (Compare And Swap)**：当一个线程"
       },
       {
         "question": "Java 多线程需要注意哪些问题？",
-        "rewritten_query": "Java多线程需要注意的关键问题：线程安全、死锁、信号量等。",
-        "retrieved_count": 0,
-        "retrieval_hit": false,
+        "rewritten_query": "java多线程安全性问题和最佳实践",
+        "retrieved_count": 4,
+        "retrieval_hit": true,
         "answer_hit": false,
-        "latency_sec": 2.973,
-        "answer_preview": "本地笔记中未检索到直接相关内容，请补充更明确的笔记或换一种问法。"
+        "latency_sec": 109.264,
+        "answer_preview": "基于【历史摘要】(无)和【最近对话】(无)，结合用户的问题“Java 多线程需要注意哪些问题？”，我找到相关的笔记并进行了回复：\n\n**本地笔记中未检索到直接相关内容**\n\n但是，根据提供的文档[1]，有关 Java 并发编程面试题的笔记内容如下：\n\nJava 并发编程是试的重头戏，尤其是中级岗位，这块乎是必考的。多线程基础、并发安全机制、锁原理、线程池，以及常见的并发场景题。这篇章整理了 Jav"
       },
       {
         "question": "Java 的线程和操作系统线程是什么关系？",
         "rewritten_query": "Java 的线程和操作系统线程是什么关系？",
-        "retrieved_count": 0,
-        "retrieval_hit": false,
-        "answer_hit": false,
-        "latency_sec": 0.288,
-        "answer_preview": "本地笔记中未检索到直接相关内容，请补充更明确的笔记或换一种问法。"
+        "retrieved_count": 4,
+        "retrieval_hit": true,
+        "answer_hit": true,
+        "latency_sec": 90.193,
+        "answer_preview": "根据你的问题和所讨论的内容，下面是一些相关信息：\n\n**Java线程和操作系统线程**\n\nJava线程和操作系统线程是等价的，他们之间存在1对1的映射。每个Java线程都与一个操作系统线程绑定在一起，这意味着当一个Java线程执行时，实际上是一个操作系统线程也在执行。\n\n**线程的关系**\n\n线程和操作系统线程之间的关系可以简化为以下几点：\n\n*   Java线程是由JVM（Java虚拟机）管理的"
       },
       {
         "question": "保证数据一致性的方案有哪些？",
         "rewritten_query": "保证数据一致性的方案有哪些？",
-        "retrieved_count": 0,
-        "retrieval_hit": false,
-        "answer_hit": false,
-        "latency_sec": 0.311,
-        "answer_preview": "本地笔记中未检索到直接相关内容，请补充更明确的笔记或换一种问法。"
+        "retrieved_count": 4,
+        "retrieval_hit": true,
+        "answer_hit": true,
+        "latency_sec": 82.218,
+        "answer_preview": "优先依据【召回笔记】：由于本题下的相关笔记中，没有直接回答保证数据一致性的方案的问题。那么我会在以下步骤进行回答：\n\n1. 优先依据【历史摘要】和【最近对话】：无历史摘要，最近对话中提到了多线程、并发访问、锁机制等与数据一致性相关的概念。\n2. 可以利用【历史摘要】和【最近对dialogue】保持上下文连贯：依据最近的对话内容进行回答，不需要历史摘要信息。\n3. 如果笔记没有直接答案，必须明确说明"
       },
       {
         "question": "线程创建方式有哪些？",
         "rewritten_query": "线程创建方式有哪些？",
-        "retrieved_count": 0,
-        "retrieval_hit": false,
-        "answer_hit": false,
-        "latency_sec": 0.302,
-        "answer_preview": "本地笔记中未检索到直接相关内容，请补充更明确的笔记或换一种问法。"
+        "retrieved_count": 4,
+        "retrieval_hit": true,
+        "answer_hit": true,
+        "latency_sec": 70.203,
+        "answer_preview": "根据你的问题，我们可以优先使用【召回笔记】来回答你的问题。\n\n**线程创建方式有哪些？**\n\n**本地笔记中未检索到直接相关内容**\n\n但是，我们可以从你的提供的信息开始：你提到了以下几种线程 creation方式：\n\n1.  **继承Thread类**: 这是最直接的方式，通过定义一个类并继承 `java.lang.Thread` 类，然后重写 `run()` 方法来实现线程的具体任务。\n2. "
       },
       {
         "question": "sleep 和 wait 有什么区别？",
-        "rewritten_query": "sleep 和 wait 的主要区别在于 sleep 用于等待指定的时间，wait 则用于接收或返回给定的值。",
-        "retrieved_count": 0,
-        "retrieval_hit": false,
+        "rewritten_query": "sleep 和 wait 是两个等效的 Python 强制函数，用于让程序停止并且可以被其他线程获取。它们的主要区别在于当 sleep 函数执行时会让系统处于超时状态，而wait函数不能。",
+        "retrieved_count": 4,
+        "retrieval_hit": true,
         "answer_hit": false,
-        "latency_sec": 3.407,
-        "answer_preview": "本地笔记中未检索到直接相关内容，请补充更明确的笔记或换一种问法。"
+        "latency_sec": 103.756,
+        "answer_preview": "根据你的问题和相关笔记，我来提供一下一个结构化的答案：\n\n**回答**\n\nsleep 和 wait 是两个用于阻塞线程的函数，但它们的行为有着不同的区别。\n\n**区别**\n\n1. **唤醒机制**：wait 需要其他线程调相同对象的 notify() 或 notifyAll() 法才能被唤醒，而 sleep 的唤醒机制是随机的，不需要其他线程的干预。\n2. **锁释放**：sleep 释放 CPU"
       },
       {
         "question": "为什么单例用了 synchronized 还要加 volatile？",
-        "rewritten_query": "在Java中，使用synchronized和volatile的原因、作用以及区别?",
-        "retrieved_count": 0,
-        "retrieval_hit": false,
-        "answer_hit": false,
-        "latency_sec": 2.688,
-        "answer_preview": "本地笔记中未检索到直接相关内容，请补充更明确的笔记或换一种问法。"
+        "rewritten_query": "使用synchronized和volatile结合的原因。",
+        "retrieved_count": 4,
+        "retrieval_hit": true,
+        "answer_hit": true,
+        "latency_sec": 115.004,
+        "answer_preview": "根据你的问题，我来给你做一个梳理：\n\n**使用synchronized和volatile结合的原因**\n\n1.  **线程安全性**: `synchronized`保证了创建过程的线程安全性，避免多个线程同时创建多个单例对象。它通过锁定特定的对象（在本例中是 `Singleton.class`）来确保只有一个线程可以执行该过程。\n2.  **变量可性**: `volatile`保证了变量的可性和创"
       },
       {
         "question": "3 个线程并发执行，1 个线程等待它们结束，怎么实现？",
         "rewritten_query": "3 个线程并发执行，1 个线程等待它们结束，怎么实现？",
-        "retrieved_count": 0,
-        "retrieval_hit": false,
-        "answer_hit": false,
-        "latency_sec": 0.266,
-        "answer_preview": "本地笔记中未检索到直接相关内容，请补充更明确的笔记或换一种问法。"
+        "retrieved_count": 4,
+        "retrieval_hit": true,
+        "answer_hit": true,
+        "latency_sec": 75.014,
+        "answer_preview": "【回答】\n\n由于本地笔记中没有直接相关的内容，因此无法提供详细的信息。但根据最近对话和历史摘要，没有提供任何额外的信息。\n\n但是，根据问题内容，可以提供一个简洁的解决方案：\n\n**3 个线程并发执行，1 个线程等待它们结束**\n\n可以使用 `CountDownLatch` 来实现这一点。以下是具体的解决方案：\n\n```java\nimport java.util.concurrent.CountDo"
       },
       {
         "question": "两个线程同时对整型变量各加 50 次，结果可能是什么？",
         "rewritten_query": "两个线程同时对整型变量各加 50 次，结果可能是什么？",
-        "retrieved_count": 0,
-        "retrieval_hit": false,
-        "answer_hit": false,
-        "latency_sec": 0.312,
-        "answer_preview": "本地笔记中未检索到直接相关内容，请补充更明确的笔记或换一种问法。"
+        "retrieved_count": 4,
+        "retrieval_hit": true,
+        "answer_hit": true,
+        "latency_sec": 56.955,
+        "answer_preview": "根据你提供的【召回笔记】和【历史摘要】,我可以为你的问题做出回答：\n\n最终结果：100 \n\n解释：当两个线程同时对同一个整型变量进行 50 次加 1 操作时，可能会出现线程安全问题。例如，线程 1 和线程 2 同时读取了变量的当前值，然后各将其加 1，最后都将相同的新值写回变量，这就导致了次加 1 操作的丢失。这是由于多线程环境下，未经同步机制处理的单步加 1 操作会被重排，从而导致不正确的结果。"
       }
     ]
   }
