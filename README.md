@@ -1,235 +1,241 @@
 # Local Mind
 
-> A local-first personal knowledge system that combines conversational memory, long-term note storage, and hybrid retrieval for private RAG-style question answering.
+> 一个本地优先的个人知识系统，结合对话记忆、长期笔记存储和混合检索，用于私有的RAG式问答。
 
-Local Mind is a locally deployed knowledge base application built around `Streamlit + Ollama + LanceDB`. It is designed for personal notes, study materials, and document-centric Q&A scenarios where privacy, controllability, and offline availability matter.
+Local Mind 是一个围绕 `Streamlit + Ollama + LanceDB` 构建的本地部署知识库应用。它专为个人笔记、学习资料和文档为中心问答场景设计，其中隐私、可控性和离线可用性很重要。
 
-The project integrates three complementary capabilities:
+该项目集成了三种互补能力：
 
-- **Short-term memory**: sliding window, dialogue summarization, and local cache persistence
-- **Long-term memory**: proactive note intake, semantic chunking, local vectorization, and semantic recall
-- **Precision retrieval**: query rewriting, BM25 + vector hybrid search, and keyword fallback retrieval
+- **短期记忆**：滑动窗口、对话摘要和本地缓存持久化
+- **长期记忆**：主动笔记摄入、语义分块、本地向量化、语义召回
+- **精确检索**：查询重写、BM25 + 向量混合搜索、关键词回退检索
 
-Together, these components form a practical local RAG system for note management, contextual conversation, and knowledge reuse.
-
----
-
-## Core Capabilities
-
-### 1. Conversational Memory
-
-The application keeps recent dialogue turns in a **sliding context window** and compresses older conversation into a **persistent summary cache**. This preserves continuity in multi-turn interactions while keeping model input size under control.
-
-- Maintains recent turns for short-term context retention
-- Summarizes overflow history into compact memory
-- Stores session memory locally in JSON for recovery across restarts
-
-### 2. Long-Term Knowledge Memory
-
-Users can actively write notes or import files such as `PDF / DOCX / PPTX`. Imported content is normalized, semantically chunked, embedded locally, and stored in a local vector index.
-
-- Manual note intake for proactive knowledge accumulation
-- Multi-format document import
-- Semantic chunking for better retrieval granularity
-- Local embedding + LanceDB storage for persistent semantic search
-
-### 3. Hybrid Retrieval Pipeline
-
-Local Mind does not rely on a single retrieval strategy. It combines lexical and semantic search to improve robustness on short questions, long-tail wording, and partially matched note content.
-
-- Query rewriting for retrieval-oriented reformulation
-- BM25 retrieval for exact keyword sensitivity
-- Vector retrieval for semantic matching
-- Score fusion and keyword fallback for recall stability
+这些组件共同形成了一个实用的本地RAG系统，用于笔记管理、上下文对话和知识重用。
 
 ---
 
-## Architecture
+## 核心能力
+
+### 1. 对话记忆
+
+应用在**滑动上下文窗口**中保留最近的对话轮次，并将较旧的对话压缩成**持久摘要缓存**。这在多轮交互中保持连续性，同时控制模型输入大小。
+
+- 维护最近轮次以保留短期上下文
+- 将溢出历史压缩成紧凑记忆
+- 在JSON中本地存储会话记忆，以在重启时恢复
+
+### 2. 长期知识记忆
+
+用户可以主动写笔记或导入文件，如 `PDF / DOCX / PPTX`。导入的内容被规范化、语义分块、本地嵌入并存储在本地向量索引中。
+
+- 主动知识积累的手动笔记摄入
+- 多格式文档导入
+- 更好的检索粒度的语义分块
+- 本地嵌入 + LanceDB存储以进行持久语义搜索
+
+### 3. 混合检索管道
+
+Local Mind 不依赖单一检索策略。它结合词法和语义搜索，以提高对短问题、长尾措辞和部分匹配笔记内容的鲁棒性。
+
+- 检索导向重构的查询重写
+- BM25检索以精确关键词敏感性
+- 向量检索以语义匹配
+- 分数融合和关键词回退以召回稳定性
+
+---
+
+## 架构
 
 ```text
-User Question
+用户问题
    |
    v
-Short-Term Memory
-(window + summary + cache)
+短期记忆
+(窗口 + 摘要 + 缓存)
    |
    v
-Query Rewriting
+查询重写
    |
    v
-Hybrid Retrieval
-(BM25 + Vector + Fallback)
+混合检索
+(BM25 + 向量 + 回退)
    |
    v
-Retrieved Context Compression
+检索上下文压缩
    |
    v
-Local LLM Generation via Ollama
+通过Ollama的本地LLM生成
    |
    v
-Answer + Memory Update
+答案 + 记忆更新
 ```
 
-### Technical Stack
+### 技术栈
 
-- **Application Layer**: Streamlit
-- **LLM Serving**: Ollama
-- **Chat Model**: `llama3.2:latest`
-- **Embedding Model**: `embeddinggemma:latest`
-- **Vector Store**: LanceDB
-- **Lexical Retrieval**: rank-bm25
-- **Chinese Tokenization**: jieba
-- **Document Parsing**: pypdf, python-docx, python-pptx
-- **Persistence**: JSONL notes + local session cache
+- **应用层**：Streamlit
+- **LLM服务**：Ollama
+- **聊天模型**：`llama3.2:latest`
+- **嵌入模型**：`embeddinggemma:latest`
+- **向量存储**：LanceDB
+- **词法检索**：rank-bm25
+- **中文分词**：jieba
+- **文档解析**：pypdf, python-docx, python-pptx
+- **持久化**：JSONL笔记 + 本地会话缓存
 
 ---
 
-## Retrieval and Memory Design
+## 检索和记忆设计
 
-### Short-Term Memory
+### 短期记忆
 
-- Recent conversation is preserved using a configurable sliding window
-- Overflow dialogue is compressed into summary memory
-- Summary and messages are written to:
+- 使用可配置滑动窗口保留最近对话
+- 将溢出对话压缩成摘要记忆
+- 摘要和消息写入：
 
 ```text
 tmp/local_mind/memory/session.json
 ```
 
-### Long-Term Memory
+### 长期记忆
 
-- Notes are stored in:
+- 笔记存储在：
 
 ```text
 tmp/local_mind/notes.jsonl
 ```
 
-- Vector embeddings are stored in:
+- 向量嵌入存储在：
 
 ```text
 tmp/local_mind/lancedb/
 ```
 
-### Retrieval Strategy
+### 检索策略
 
-The system uses a multi-stage retrieval flow:
+系统使用多阶段检索流程：
 
-1. Rewrite the user question into a retrieval-friendly form
-2. Run BM25 retrieval over local chunk text
-3. Run vector retrieval over LanceDB
-4. Normalize and fuse scores
-5. Apply keyword fallback if both primary retrieval paths underperform
-6. Compress retrieved evidence before answer generation
+1. 将用户问题重写成检索友好的形式
+2. 在本地块文本上运行BM25检索
+3. 在LanceDB上运行向量检索
+4. 规范化并融合分数
+5. 如果两个主要检索路径表现不佳，则应用关键词回退
+6. 在答案生成前压缩检索证据
 
-This design improves both **retrieval precision** and **system robustness** under noisy notes or short queries.
+这种设计提高了**检索精度**和**系统鲁棒性**在嘈杂笔记或短查询下。
 
 ---
 
-## Project Structure
+## 项目结构
 
 ```text
 Local_mind/
-├── local_mind.py          # Main Streamlit application
+├── local_mind.py          # 主Streamlit应用
 ├── test/
-│   ├── retrieval_eval.py  # Retrieval pipeline evaluation script
-│   └── eval_dataset.json  # Retrieval evaluation dataset
-├── requirements.txt       # Project dependencies
-├── README.md              # Project documentation
-├── docs/                  # Example source documents
-└── tmp/                   # Local runtime data, notes, cache, vector index
+│   ├── retrieval_eval.py  # 检索管道评估脚本
+│   ├── compare_direct_vs_bm25.py  # 比较直接vs BM25的脚本
+│   └── eval_dataset.json  # 检索评估数据集
+├── requirements.txt       # 项目依赖
+├── README.md              # 项目文档
+├── run_app_windows.bat    # Windows运行应用批处理
+├── run_eval_windows.bat   # Windows运行评估批处理
+├── full_eval_result.json  # 完整评估结果
+├── retrieval_eval_result.json  # 检索评估结果
+├── docs/                  # 示例源文档
+└── tmp/                   # 本地运行时数据、笔记、缓存、向量索引
 ```
 
 ---
 
-## Getting Started
+## 开始使用
 
-### 1. Install dependencies
+### 1. 安装依赖
 
 ```bash
 pip install -r requirements.txt
 ```
 
-### 2. Prepare local models
+### 2. 准备本地模型
 
-Make sure Ollama is installed and the required models are available:
+确保Ollama已安装并可用所需模型：
 
 ```bash
 ollama pull embeddinggemma:latest
 ollama pull llama3.2:latest
 ```
 
-### 3. Run the application
+### 3. 运行应用
 
 ```bash
 streamlit run local_mind.py
 ```
 
-Open the browser URL shown by Streamlit, then:
+打开Streamlit显示的浏览器URL，然后：
 
-- manually add notes in the sidebar
-- upload local PDF / DOCX / PPTX files
-- ask questions grounded in your local notes
+- 在侧边栏手动添加笔记
+- 上传本地PDF / DOCX / PPTX文件
+- 基于本地笔记提问
 
-### Windows Native Run
+### Windows原生运行
 
-If your Python and Ollama are installed on Windows instead of WSL, use the Windows terminal or PowerShell directly in the project folder.
+如果您的Python和Ollama安装在Windows而不是WSL上，请直接在项目文件夹中使用Windows终端或PowerShell。
 
-1. Install dependencies:
+1. 安装依赖：
 
 ```powershell
 py -3 -m pip install -r requirements.txt
 ```
 
-2. Ensure Ollama is running on Windows and the required models are available:
+2. 确保Ollama在Windows上运行并可用所需模型：
 
 ```powershell
 ollama pull embeddinggemma:latest
 ollama pull llama3.2:latest
 ```
 
-3. Start the app:
+3. 启动应用：
 
 ```powershell
 run_app_windows.bat
 ```
 
-If `py` is unavailable on your machine, replace `py -3` with `python`.
+如果你的机器上不可用`py`，请用`python`替换`py -3`。
 
 ---
 
-## Evaluation and Quantification
+## 评估和量化
 
-This repository includes a retrieval-focused evaluation script:
+此仓库包含一个专注于检索的评估脚本：
 
 ```bash
 python test/retrieval_eval.py --dataset test/eval_dataset.json
 ```
 
-For Windows native execution, use:
+对于Windows原生执行，使用：
 
 ```powershell
 run_eval_windows.bat
 ```
 
-This will generate:
+这将生成：
 
 - `retrieval_eval_result.json`
+- `full_eval_result.json`
 
-The script is designed to quantify the retrieval chain itself rather than answer generation.
+脚本设计用于量化检索链本身而不是答案生成。
 
-### Supported Metrics
+### 支持的指标
 
-- **Retrieval Hit Rate**: whether the expected note content appears in retrieved chunks
-- **Source Hit Rate**: whether the expected source document is retrieved
-- **MRR**: ranking quality of the first relevant retrieved chunk
-- **Average Latency**: end-to-end retrieval latency per question
-- **Average Retrieved Chunks**: average number of returned chunks
-- **Vector Contribution Rate**: how often vector retrieval participates in the final top-k
-- **Fallback Usage Rate**: how often keyword fallback is needed
+- **检索命中率**：预期笔记内容是否出现在检索块中
+- **源命中率**：是否检索到预期源文档
+- **MRR**：第一个相关检索块的排名质量
+- **平均延迟**：每个问题的端到端检索延迟
+- **平均检索块**：返回块的平均数量
+- **向量贡献率**：向量检索参与最终top-k的频率
+- **回退使用率**：需要关键词回退的频率
 
-### Recommended Dataset Format
+### 推荐数据集格式
 
-Create an evaluation file such as `test/eval_dataset.json`:
+创建评估文件如 `test/eval_dataset.json`：
 
 ```json
 [
@@ -246,43 +252,27 @@ Create an evaluation file such as `test/eval_dataset.json`:
 ]
 ```
 
-### Suggested Benchmarking Method
+### 建议基准方法
 
-Run three retrieval modes and compare the result:
+运行三种检索模式并比较结果：
 
-- `bm25_only`: lexical baseline
-- `hybrid_no_rewrite`: BM25 + vector hybrid retrieval without rewrite
-- `pipeline`: query rewrite + hybrid retrieval + keyword fallback
+- `bm25_only`：词法基线
+- `hybrid_no_rewrite`：无重写的BM25 + 向量混合检索
+- `pipeline`：查询重写 + 混合检索 + 关键词回退
 
-This allows you to write quantified results such as:
-
-- retrieval hit rate improved from `62%` to `81%`
-- MRR improved from `0.41` to `0.69`
-- long-tail / complex query recall improved from `58%` to `79%`
 
 ---
 
-## Resume-Oriented Value Proposition
+## 系统展示
+![首页展示](image.png)
+![左侧栏详细展示](image-1.png)
+![文本完整展示](image-2.png)
 
-Local Mind is not just a demo UI. It is a complete local RAG engineering exercise that demonstrates:
-
-- memory mechanism design for multi-turn interaction
-- hybrid retrieval engineering for knowledge-intensive QA
-- local-first AI application deployment
-- performance optimization under constrained local inference
-- evaluation-driven iteration with measurable outcomes
-
-This makes it suitable as a resume project for roles involving:
-
-- LLM application engineering
-- RAG / AI infra prototyping
-- AI product backend development
-- local/offline intelligent assistant systems
 
 ---
 
-## Notes
+## 注意事项
 
-- Retrieval quality strongly depends on source text quality, especially for PDFs with broken text layers
-- For heavily corrupted PDF text, OCR-based ingestion can further improve chunk quality
-- Local response speed depends on your Ollama model size, hardware, and context length
+- 检索质量强烈依赖源文本质量，尤其是具有损坏文本层的PDF
+- 对于严重损坏的PDF文本，基于OCR的摄入可以进一步提高块质量
+- 本地响应速度取决于你的Ollama模型大小、硬件和上下文长度
