@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import statistics
 import sys
 import time
@@ -80,6 +81,9 @@ class _DummyStreamlitModule:
     def button(self, *args, **kwargs) -> bool:
         return False
 
+    def checkbox(self, *args, **kwargs):
+        return False
+
     def divider(self, *args, **kwargs) -> None:
         return None
 
@@ -112,6 +116,15 @@ class _DummyStreamlitModule:
 
     def spinner(self, *args, **kwargs) -> _DummyContext:
         return _DummyContext()
+
+    def selectbox(self, *args, **kwargs):
+        return ""
+
+    def info(self, *args, **kwargs) -> None:
+        return None
+
+    def toast(self, *args, **kwargs) -> None:
+        return None
 
 
 app = None
@@ -191,6 +204,58 @@ def reciprocal_rank(
     return 0.0
 
 
+# 升级⑦：Recall@K / Precision@K / nDCG@K 所需的相关性指标
+RANK_KS = [1, 3, 5]  # 截断位置（K 超过 top_k 时会自动跳过）
+
+
+def _chunk_id(item: Dict[str, Any]) -> Tuple[Any, Any, str]:
+    return (item.get("note_id"), item.get("chunk_id"), (item.get("text", "") or "")[:60])
+
+
+def _relevant_id_set(pool: Sequence[Dict[str, Any]]) -> set:
+    return {_chunk_id(c) for c in pool}
+
+
+def precision_at_k(retrieved: Sequence[Dict[str, Any]], relevant_pool: Sequence[Dict[str, Any]], k: int) -> float:
+    """Precision@K = 前 K 个召回中相关文档数 / K。"""
+    rel_set = _relevant_id_set(relevant_pool)
+    top = retrieved[:k]
+    hits = sum(1 for it in top if _chunk_id(it) in rel_set)
+    return hits / max(k, 1)
+
+
+def recall_at_k(retrieved: Sequence[Dict[str, Any]], relevant_pool: Sequence[Dict[str, Any]], k: int) -> float:
+    """Recall@K = 前 K 个召回中相关文档数 / 总相关文档数。"""
+    rel_set = _relevant_id_set(relevant_pool)
+    if not rel_set:
+        return 0.0
+    top = retrieved[:k]
+    hits = sum(1 for it in top if _chunk_id(it) in rel_set)
+    return hits / len(rel_set)
+
+
+def ndcg_at_k(retrieved: Sequence[Dict[str, Any]], relevant_pool: Sequence[Dict[str, Any]], k: int) -> float:
+    """nDCG@K：基于二元相关性的归一化折损累计增益。"""
+    rel_set = _relevant_id_set(relevant_pool)
+    dcg = 0.0
+    for i, it in enumerate(retrieved[:k], 1):
+        rel = 1.0 if _chunk_id(it) in rel_set else 0.0
+        dcg += rel / math.log2(i + 1)
+    if not rel_set:
+        return 0.0
+    idcg = sum(1.0 / math.log2(i + 1) for i in range(1, min(len(rel_set), k) + 1))
+    return dcg / idcg if idcg > 0 else 0.0
+
+
+def _rank_metrics(retrieved: Sequence[Dict[str, Any]], relevant_pool: Sequence[Dict[str, Any]], ks: Sequence[int]) -> Dict[str, float]:
+    out: Dict[str, float] = {}
+    for k in ks:
+        out[f"pr@{k}"] = round(precision_at_k(retrieved, relevant_pool, k), 4)
+        out[f"recall@{k}"] = round(recall_at_k(retrieved, relevant_pool, k), 4)
+        out[f"ndcg@{k}"] = round(ndcg_at_k(retrieved, relevant_pool, k), 4)
+    return out
+
+
 def build_session(sample: Dict[str, Any]) -> Dict[str, Any]:
     session = {
         "messages": [],
@@ -266,6 +331,7 @@ def evaluate_mode(
     top_k: int,
 ) -> Dict[str, Any]:
     rows: List[Dict[str, Any]] = []
+    effective_ks = [k for k in RANK_KS if k <= top_k]
 
     for sample in dataset:
         question = sample["question"]
@@ -285,6 +351,10 @@ def evaluate_mode(
             raise ValueError(f"Unsupported mode: {mode}")
         latency = time.perf_counter() - start
 
+        relevant_pool = [
+            c for c in bm25_chunks
+            if is_relevant(c, expected_keywords, expected_source, keyword_threshold, require_source)
+        ]
         retrieval_ok = any(
             is_relevant(item, expected_keywords, expected_source, keyword_threshold, require_source)
             for item in retrieved
@@ -302,6 +372,7 @@ def evaluate_mode(
                 4,
             ),
             "latency_sec": round(latency, 4),
+            **_rank_metrics(retrieved, relevant_pool, effective_ks),
             "top_source": retrieved[0].get("source", "") if retrieved else "",
             "top_match": retrieved[0].get("match", "") if retrieved else "",
             "vector_in_final": any("vector" in (item.get("modes") or set()) for item in retrieved),
@@ -341,11 +412,16 @@ def summarize_delta(left: Dict[str, Any], right: Dict[str, Any]) -> Dict[str, fl
         "fallback_usage_rate_delta": round(right["fallback_usage_rate"] - left["fallback_usage_rate"], 4),
         "rewrite_changed_rate_delta": round(right["rewrite_changed_rate"] - left["rewrite_changed_rate"], 4),
     }
+    for k in RANK_KS:
+        for prefix in ("precision", "recall", "ndcg"):
+            key = f"{prefix}@{k}"
+            if key in left and key in right:
+                delta[f"{key}_delta"] = round(right[key] - left[key], 4)
 
 
 def summarize_rows(mode: str, rows: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
     total = len(rows)
-    return {
+    result = {
         "mode": mode,
         "total": total,
         "retrieval_hit_rate": round(sum(1 for row in rows if row["retrieval_hit"]) / max(total, 1), 4),
@@ -361,6 +437,14 @@ def summarize_rows(mode: str, rows: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
             4,
         ),
     }
+    if rows:
+        for k in RANK_KS:
+            pk = f"pr@{k}"; rk = f"recall@{k}"; nk = f"ndcg@{k}"
+            if pk in rows[0]:
+                result[f"precision@{k}"] = round(statistics.mean(row[pk] for row in rows), 4)
+                result[f"recall@{k}"] = round(statistics.mean(row[rk] for row in rows), 4)
+                result[f"ndcg@{k}"] = round(statistics.mean(row[nk] for row in rows), 4)
+    return result
 
 
 def summarize_by_category(mode: str, rows: Sequence[Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
@@ -385,6 +469,12 @@ def print_summary(summary: Dict[str, Any]) -> None:
     print(f"vector_contribution_rate: {summary['vector_contribution_rate']:.2%}")
     print(f"fallback_usage_rate: {summary['fallback_usage_rate']:.2%}")
     print(f"rewrite_changed_rate: {summary['rewrite_changed_rate']:.2%}")
+    for k in RANK_KS:
+        pk = f"precision@{k}"
+        if pk in summary:
+            print(f"precision@{k}: {summary[pk]:.2%}")
+            print(f"recall@{k}: {summary[f'recall@{k}']:.2%}")
+            print(f"ndcg@{k}: {summary[f'ndcg@{k}']:.4f}")
 
 
 def print_category_breakdown(mode: str, categories: Dict[str, Dict[str, Any]]) -> None:

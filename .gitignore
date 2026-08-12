@@ -1,0 +1,24 @@
+__pycache__/
+*.py[cod]
+*.pyd
+.Python
+.workbuddy/
+docs/
+.codex
+
+# Virtual envs
+.venv/
+venv/
+env/
+
+# Streamlit
+.streamlit/
+
+# Local runtime data (contains private notes / chat memory / vector index)
+tmp/local_mind/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

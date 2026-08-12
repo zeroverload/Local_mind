@@ -74,7 +74,7 @@ Local Mind 不依赖单一检索策略。它结合词法和语义搜索，以提
 
 - **应用层**：Streamlit
 - **LLM服务**：Ollama
-- **聊天模型**：`llama3.2:latest`
+- **聊天模型**：`qwen2.5:3b`（默认，轻量、加载/推理快，中文与 JSON 输出稳定；如需更强推理可换 `qwen2.5:7b`，但对你当前硬件更易超时）
 - **嵌入模型**：`embeddinggemma:latest`
 - **向量存储**：LanceDB
 - **词法检索**：rank-bm25
@@ -160,7 +160,7 @@ pip install -r requirements.txt
 
 ```bash
 ollama pull embeddinggemma:latest
-ollama pull llama3.2:latest
+ollama pull qwen2.5:3b
 ```
 
 ### 3. 运行应用
@@ -189,7 +189,7 @@ py -3 -m pip install -r requirements.txt
 
 ```powershell
 ollama pull embeddinggemma:latest
-ollama pull llama3.2:latest
+ollama pull qwen2.5:3b
 ```
 
 3. 启动应用：
@@ -204,10 +204,14 @@ run_app_windows.bat
 
 ## 评估和量化
 
-此仓库包含一个专注于检索的评估脚本：
+此仓库包含两个评估脚本：
 
 ```bash
+# 检索层评测（Recall@K / Precision@K / nDCG@K / MRR / 命中率）
 python test/retrieval_eval.py --dataset test/eval_dataset.json
+
+# 端到端回答质量评测（路由准确率 / 接地率 / 置信度 / 答案关键词命中率）
+python test/answer_quality_eval.py --provider mock --dataset test/eval_dataset.json
 ```
 
 对于Windows原生执行，使用：
@@ -216,22 +220,38 @@ python test/retrieval_eval.py --dataset test/eval_dataset.json
 run_eval_windows.bat
 ```
 
-这将生成：
+`retrieval_eval.py` 将生成：
 
 - `retrieval_eval_result.json`
 - `full_eval_result.json`
 
-脚本设计用于量化检索链本身而不是答案生成。
+`answer_quality_eval.py` 将生成 `answer_quality_result.json`（仅 `--provider mock` 可在无模型环境下完整跑通，ollama/openai 需本地已部署模型）。
+
+脚本设计用于量化检索链本身（前者）以及「路由→检索→生成→接地」全链路（后者）。
 
 ### 支持的指标
 
+检索层（`retrieval_eval.py`，升级⑦新增排序指标）：
+
 - **检索命中率**：预期笔记内容是否出现在检索块中
 - **源命中率**：是否检索到预期源文档
+- **Recall@K**：前 K 个结果中覆盖相关块的比例（K ∈ {1, 3, 5}，按 top-k 自动裁剪）
+- **Precision@K**：前 K 个结果中相关块的占比
+- **nDCG@K**：考虑排名位置的相关度折扣累计增益
 - **MRR**：第一个相关检索块的排名质量
 - **平均延迟**：每个问题的端到端检索延迟
 - **平均检索块**：返回块的平均数量
 - **向量贡献率**：向量检索参与最终top-k的频率
 - **回退使用率**：需要关键词回退的频率
+
+端到端回答质量（新增 `answer_quality_eval.py`，升级⑦）：
+
+- **意图分布 / 路由准确率**：CHAT 与 KNOWLEDGE 的实际分布，若数据集含 `expected_intent` 则计算路由准确率
+- **检索命中率**：路由为 KNOWLEDGE 时，召回块是否含预期笔记
+- **接地率 grounded_rate**：接地校验通过（grounded=true）的占比
+- **平均置信度 avg_confidence**：接地校验给出的 confidence 均值（0~1）
+- **答案关键词命中率**：回答文本对 `expected_keywords` 的覆盖度
+- **平均延迟**：单问端到端耗时（秒）
 
 ### 推荐数据集格式
 
@@ -268,6 +288,28 @@ run_eval_windows.bat
 ![左侧栏详细展示](image-1.png)
 ![文本完整展示](image-2.png)
 
+
+---
+
+## 动态路由、多 Agent 协作与流式输出（升级）
+
+借鉴 MindBridge 的多 Agent 编排思路，Local Mind 已加入七项升级：
+
+- **动态路由（①）**：`route_intent()` 先把每条消息分为 `CHAT`（闲聊）与 `KNOWLEDGE`（知识查询）。闲聊不进入知识库检索，直接由模型回应，既节省算力又保持自然对话。可在侧边栏开关。
+- **多 Agent 协作（②）**：编排拆为 `MemoryAgent → RouterAgent → KnowledgeAgent → ResponseAgent`，外加 `GroundingGuardian`（④）。`run_agent_loop()` 按步骤上限（`MAX_AGENT_STEPS=8`）推进，防止无限循环。`KnowledgeAgent` 在混合检索后做**充分性判断**：分数/数量不足时用模型复核，仍不足则改用**原查询二次检索**并合并去重。可在侧边栏开关。
+- **答案接地校验（④）**：`grounding_guardian()` 在流式回答生成后校验回答是否被召回笔记支撑，输出 `grounded` 与 `confidence`（0~1）。低置信/未接地时底部给出 ⚠️ 提示并建议补记；无模型时退化为词面重叠启发式。可在侧边栏开关。
+- **知识缺口闭环（⑤）**：路由为 `KNOWLEDGE` 但**检索未命中**或**接地低置信**时，把问题写入 `tmp/local_mind/gaps.jsonl`（按 query 去重）；对话区给出 💡「建议补记」提示，左侧「🕳️ 知识缺口」面板列出待补主题并可一键清空，形成数据闭环。
+- **流式输出（③）**：回答通过 `st.write_stream` 结合 Ollama 流式接口逐字返回，呈现打字机效果；优先 `ollama` 直连流式，回退 agno `stream` 与非流式兜底。
+- **模型可插拔（⑥）**：聊天生成层完全脱离 agno 的 ChatModel，抽象为 `ChatProvider`（`OllamaProvider` / `OpenAIProvider` / `MockProvider`）。可通过环境变量或侧边栏切换：
+  - `AI_PROVIDER`：`ollama`（默认）/ `openai` / `mock`
+  - `CHAT_MODEL_ID`：聊天模型名（默认 `qwen2.5:3b`；可用 `qwen2.5:7b` 等）
+  - `AI_API_BASE`：API 基址（openai 模式填兼容端点，如 `https://api.openai.com/v1`；默认回退到 `OLLAMA_BASE_URL`）
+  - `AI_API_KEY`：openai 模式鉴权密钥（mock 模式忽略）
+  - 侧边栏「🤖 模型 Provider（升级⑥）」面板可在线选择 provider / 模型 / 基址 / 密钥并一键应用（不重启）。
+  - `mock` 模式为离线规则引擎，可在无模型环境下完整演示路由→检索→生成→接地全链路，便于 CI 与回归测试。
+- **评测增强（⑦）**：检索评测新增排序类指标 `Recall@K / Precision@K / nDCG@K`（K ∈ {1, 3, 5}）；新增端到端 `answer_quality_eval.py`，量化路由准确率、检索命中率、接地率 grounded_rate、平均置信度、答案关键词命中率与平均延迟，覆盖「路由→检索→生成→接地」完整链路。
+
+至此七项升级（①②③④⑤⑥⑦）全部完成，Local Mind 已具备 MindBridge 级别的多 Agent 编排、流式交互、答案质量保障、模型可插拔与量化评测能力。
 
 ---
 

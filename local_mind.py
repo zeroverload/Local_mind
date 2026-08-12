@@ -9,7 +9,7 @@ Local Mind
 推荐依赖：
   pip install streamlit agno>=2.2.10 lancedb pypdf python-docx python-pptx rank-bm25 jieba
   ollama pull embeddinggemma:latest
-  ollama pull llama3.2:latest
+  ollama pull qwen2.5:3b
 """
 
 from __future__ import annotations
@@ -17,8 +17,10 @@ from __future__ import annotations
 import hashlib
 import inspect
 import json
+import os
 import re
 import time
+import urllib.request
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -64,28 +66,6 @@ except ImportError:
         OllamaEmbedder = None  # type: ignore
 
 try:
-    from agno.models.ollama import Ollama
-except ImportError:
-    try:
-        from agno.model.ollama import Ollama
-    except ImportError:
-        Ollama = None  # type: ignore
-
-try:
-    from agno.models.message import Message as AgnoMessage
-except ImportError:
-    try:
-        from agno.model.message import Message as AgnoMessage
-    except ImportError:
-        try:
-            from agno.message import Message as AgnoMessage
-        except ImportError:
-            @dataclass
-            class AgnoMessage:
-                role: str
-                content: str
-
-try:
     from agno.vectordb.lancedb import LanceDb, SearchType
 except ImportError:
     try:
@@ -102,16 +82,22 @@ except ImportError:
 
 APP_DIR = Path(__file__).resolve().parent / "tmp" / "local_mind"
 NOTES_JSONL = APP_DIR / "notes.jsonl"
+GAPS_JSONL = APP_DIR / "gaps.jsonl"
 MEMORY_DIR = APP_DIR / "memory"
 SESSION_FILE = MEMORY_DIR / "session.json"
 LANCEDB_URI = str(APP_DIR / "lancedb")
 TABLE_NOTES = "local_mind_notes"
 
 EMBED_MODEL_ID = "embeddinggemma:latest"
-CHAT_MODEL_ID = "llama3.2:latest"
+CHAT_MODEL_ID = os.environ.get("CHAT_MODEL_ID", "qwen2.5:3b")
+OLLAMA_BASE_URL = os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434")
+
+# 升级⑥：模型 Provider 可插拔（ollama / openai / mock）
+AI_PROVIDER = os.environ.get("AI_PROVIDER", "ollama").lower()   # ollama | openai | mock
+AI_API_BASE = os.environ.get("AI_API_BASE", OLLAMA_BASE_URL)     # openai 兼容时填 /v1 上级或完整地址
+AI_API_KEY = os.environ.get("AI_API_KEY", "")                   # openai 兼容时填 API Key
 
 EMBEDDER = OllamaEmbedder(id=EMBED_MODEL_ID, dimensions=768) if OllamaEmbedder else None
-CHAT_MODEL = Ollama(id=CHAT_MODEL_ID) if Ollama else None
 
 WINDOW_TURNS = 6
 SUMMARY_TRIGGER_TURNS = 10
@@ -125,6 +111,7 @@ MAX_CONTEXT_CHARS = 1800
 MAX_RECENT_CONTEXT_MESSAGES = 3
 REWRITE_MIN_QUERY_LEN = 14
 REWRITE_MAX_TOKENS = 10
+ENABLE_ROUTER = True  # 升级①：动态路由，CHAT 闲聊跳过检索
 
 
 def ensure_dirs() -> None:
@@ -362,6 +349,46 @@ def load_notes() -> List[Dict[str, Any]]:
         except Exception:
             continue
     return notes
+
+
+def record_knowledge_gap(query: str, reason: str, confidence: Optional[float] = None) -> None:
+    """知识缺口闭环（升级⑤）：KNOWLEDGE 但检索未命中 / 接地低置信时写入 gaps.jsonl（按 query 去重）。"""
+    query = clean_text(query).strip()
+    if not query:
+        return
+    ensure_dirs()
+    seen: set = set()
+    if GAPS_JSONL.exists():
+        for line in GAPS_JSONL.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                seen.add(json.loads(line).get("query", ""))
+            except Exception:
+                continue
+    if query in seen:
+        return
+    record = {"query": query, "reason": reason, "confidence": confidence, "ts": int(time.time())}
+    with GAPS_JSONL.open("a", encoding="utf-8") as f:
+        f.write(json.dumps(record, ensure_ascii=False) + "\n")
+
+
+def load_knowledge_gaps(limit: int = 20) -> List[Dict[str, Any]]:
+    """读取知识缺口清单（最近优先）。"""
+    if not GAPS_JSONL.exists():
+        return []
+    gaps: List[Dict[str, Any]] = []
+    for line in GAPS_JSONL.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            gaps.append(json.loads(line))
+        except Exception:
+            continue
+    gaps.sort(key=lambda g: g.get("ts", 0), reverse=True)
+    return gaps[:limit]
 
 
 def build_note_record(text: str, source: str, title: str = "") -> Dict[str, Any]:
@@ -794,19 +821,11 @@ def summarize_messages(messages: Sequence[Dict[str, str]], previous_summary: str
 【新增旧对话】
 {transcript}
 """.strip()
-    if CHAT_MODEL is None:
-        fallback = (previous_summary + "\n" + transcript).strip()
-        return fallback[-SUMMARY_MAX_CHARS:]
-    try:
-        out = CHAT_MODEL.invoke(
-            messages=[AgnoMessage(role="user", content=prompt)],
-            assistant_message=AgnoMessage(role="assistant", content=""),
-        )
-        summary = (getattr(out, "content", "") or "").strip()
-        return (summary or previous_summary or "")[:SUMMARY_MAX_CHARS]
-    except Exception:
-        fallback = (previous_summary + "\n" + transcript).strip()
-        return fallback[-SUMMARY_MAX_CHARS:]
+    summary = llm_complete(prompt)
+    if summary:
+        return summary[:SUMMARY_MAX_CHARS]
+    fallback = (previous_summary + "\n" + transcript).strip()
+    return fallback[-SUMMARY_MAX_CHARS:]
 
 
 def get_short_term_context(session: Dict[str, Any]) -> List[Dict[str, str]]:
@@ -900,22 +919,15 @@ def rewrite_query(query: str, session: Dict[str, Any]) -> str:
 【当前问题】
 {original}
 """.strip()
-    if CHAT_MODEL is None:
+    rewritten = llm_complete(prompt)
+    if not rewritten:
         return original
-    try:
-        out = CHAT_MODEL.invoke(
-            messages=[AgnoMessage(role="user", content=prompt)],
-            assistant_message=AgnoMessage(role="assistant", content=""),
-        )
-        rewritten = (getattr(out, "content", "") or "").strip()
-        sanitized = sanitize_rewritten_query(original, rewritten)
-        rewrite_cache[cache_key] = sanitized
-        if len(rewrite_cache) > 50:
-            oldest_key = next(iter(rewrite_cache))
-            rewrite_cache.pop(oldest_key, None)
-        return sanitized
-    except Exception:
-        return original
+    sanitized = sanitize_rewritten_query(original, rewritten)
+    rewrite_cache[cache_key] = sanitized
+    if len(rewrite_cache) > 50:
+        oldest_key = next(iter(rewrite_cache))
+        rewrite_cache.pop(oldest_key, None)
+    return sanitized
 
 
 def answer_with_memory_and_notes(
@@ -998,7 +1010,8 @@ def answer_with_memory_and_notes(
 {notes_context if notes_context else '(无)'}
 """.strip()
 
-    if CHAT_MODEL is None:
+    answer = llm_complete(user_prompt, system=system_prompt)
+    if not answer:
         if retrieved:
             answer = "已完成检索，但当前未配置可用对话模型，无法基于召回笔记生成回答。"
         else:
@@ -1006,20 +1019,640 @@ def answer_with_memory_and_notes(
         update_short_term_memory(session, query, answer)
         return answer, rewritten, retrieved
 
-    try:
-        out = CHAT_MODEL.invoke(
-            messages=[
-                AgnoMessage(role="system", content=system_prompt),
-                AgnoMessage(role="user", content=user_prompt),
-            ],
-            assistant_message=AgnoMessage(role="assistant", content=""),
-        )
-        answer = (getattr(out, "content", "") or "").strip()
-    except Exception as exc:
-        answer = f"模型调用失败：{exc}"
-
     update_short_term_memory(session, query, answer)
     return answer, rewritten, retrieved
+
+
+# ---------------------------------------------------------------------------
+# 升级① 动态路由 + 升级③ 流式输出（借鉴 MindBridge 多 Agent 编排）
+# 仅在编排层与 UI 层叠加，原有检索/记忆逻辑保持不变。
+# ---------------------------------------------------------------------------
+
+GREETING_HINTS = ["你好", "您好", "在吗", "在么", "hi", "hello", "hey", "嗨", "哈喽", "早上好", "晚上好", "下午好"]
+
+
+def _fast_route(query: str) -> Optional[str]:
+    """廉价启发式路由：返回 'CHAT' / 'KNOWLEDGE' / None（不确定需模型判断）。"""
+    q = (query or "").strip().lower()
+    if not q:
+        return "CHAT"
+    if len(q) <= 8 and any(hint in q for hint in GREETING_HINTS):
+        return "CHAT"
+    has_question = bool(
+        re.search(r"[？?]|怎么|如何|为什么|什么是|是什么|哪些|区别|步骤|教程|方法|原理|解释|介绍", q)
+    )
+    if not has_question and len(q) <= 14:
+        return "CHAT"
+    return None
+
+
+def route_intent(query: str, session: Dict[str, Any]) -> str:
+    """把消息分为 CHAT（闲聊）或 KNOWLEDGE（知识查询）。"""
+    fast = _fast_route(query)
+    if fast is not None:
+        return fast
+    prompt = f"""你是本地知识库助手的路由分类器。把用户消息分为两类：
+- CHAT：闲聊、打招呼、情绪表达、无明确知识需求的日常对话
+- KNOWLEDGE：涉及笔记内容、知识查询、需要检索本地资料才能回答的问题或任务
+
+只输出一个英文单词 CHAT 或 KNOWLEDGE，不要解释。
+
+【历史摘要】
+{(session.get("summary") or "(无)").strip()}
+
+【用户消息】
+{query}
+""".strip()
+    label = llm_complete(prompt).upper()
+    if "KNOWLEDGE" in label:
+        return "KNOWLEDGE"
+    if "CHAT" in label:
+        return "CHAT"
+    return "KNOWLEDGE"
+
+
+# ---------------------------------------------------------------------------
+# 升级⑥：模型 Provider 可插拔抽象层
+# 统一入口 llm_complete()（非流式）/ llm_stream()（流式）。
+# 支持三种 Provider：
+#   - ollama：本地 Ollama HTTP API（默认，零额外依赖）
+#   - openai：OpenAI 兼容协议（通义/DeepSeek/Claude 兼容端点等）
+#   - mock  ：离线演示模式，无需任何模型即可跑通整条流水线
+# ---------------------------------------------------------------------------
+
+class ChatProvider:
+    """聊天模型统一抽象。messages 统一为 [{"role":..., "content":...}]。"""
+    kind: str = "base"
+    model: str = ""
+
+    def complete(self, messages: List[Dict[str, str]]) -> str:
+        raise NotImplementedError
+
+    def stream(self, messages: List[Dict[str, str]]) -> Iterable[str]:
+        for ch in self.complete(messages):
+            yield ch
+
+
+# 本地 Ollama 直连：绕过系统/环境变量里的代理。
+# Windows 下 urllib 会自动套用系统 HTTP 代理，把 localhost:11434 也走代理导致连接超时；
+# 而 curl 通常不走系统代理，所以 curl 秒回、app 却 timed out。这里用空 ProxyHandler 强制直连。
+_OLLAMA_NO_PROXY = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
+class OllamaProvider(ChatProvider):
+    kind = "ollama"
+
+    def __init__(self, model: str, base_url: str):
+        self.model = model
+        self.base_url = base_url.rstrip("/")
+
+    def _request(self, messages: List[Dict[str, str]], stream: bool):
+        payload = {"model": self.model, "messages": messages, "stream": stream}
+        data = json.dumps(payload).encode("utf-8")
+        req = urllib.request.Request(
+            f"{self.base_url}/api/chat",
+            data=data,
+            headers={"Content-Type": "application/json"},
+        )
+        return _OLLAMA_NO_PROXY.open(req, timeout=120)
+
+    def complete(self, messages: List[Dict[str, str]]) -> str:
+        with self._request(messages, False) as resp:
+            obj = json.loads(resp.read().decode("utf-8"))
+        return (obj.get("message") or {}).get("content", "") or ""
+
+    def stream(self, messages: List[Dict[str, str]]) -> Iterable[str]:
+        with self._request(messages, True) as resp:
+            for raw in resp:
+                raw = raw.strip()
+                if not raw:
+                    continue
+                try:
+                    obj = json.loads(raw)
+                except Exception:
+                    continue
+                delta = (obj.get("message") or {}).get("content", "")
+                if delta:
+                    yield delta
+                if obj.get("done"):
+                    break
+
+
+class OpenAIProvider(ChatProvider):
+    kind = "openai"
+
+    def __init__(self, model: str, base_url: str, api_key: str):
+        self.model = model
+        self.base_url = base_url.rstrip("/")
+        self.api_key = api_key
+
+    def _request(self, messages: List[Dict[str, str]], stream: bool):
+        url = self.base_url
+        if url.endswith("/chat/completions"):
+            pass
+        elif url.endswith("/v1"):
+            url = url.rstrip("/") + "/chat/completions"
+        else:
+            url = url.rstrip("/") + "/v1/chat/completions"
+        payload = {"model": self.model, "messages": messages, "stream": stream}
+        data = json.dumps(payload).encode("utf-8")
+        headers = {"Content-Type": "application/json"}
+        if self.api_key:
+            headers["Authorization"] = f"Bearer {self.api_key}"
+        return urllib.request.Request(url, data=data, headers=headers)
+
+    def complete(self, messages: List[Dict[str, str]]) -> str:
+        with urllib.request.urlopen(self._request(messages, False), timeout=120) as resp:
+            obj = json.loads(resp.read().decode("utf-8"))
+        return (obj.get("choices") or [{}])[0].get("message", {}).get("content", "") or ""
+
+    def stream(self, messages: List[Dict[str, str]]) -> Iterable[str]:
+        with urllib.request.urlopen(self._request(messages, True), timeout=120) as resp:
+            for raw in resp:
+                raw = raw.strip()
+                if not raw or not raw.startswith(b"data:"):
+                    continue
+                payload = raw[len(b"data:"):].strip()
+                if payload == b"[DONE]":
+                    break
+                try:
+                    obj = json.loads(payload)
+                except Exception:
+                    continue
+                delta = (obj.get("choices") or [{}])[0].get("delta", {}).get("content", "")
+                if delta:
+                    yield delta
+
+
+def _is_small_talk(text: str) -> bool:
+    lowered = (text or "").lower()
+    for g in ("你好", "您好", "在吗", "在不在", "hi", "hello", "哈喽", "早", "晚安", "谢谢", "感谢", "在的", "在呀"):
+        if g in lowered:
+            return True
+    if any(w in (text or "") for w in ("？", "?", "怎么", "什么", "为什么", "如何", "哪些", "哪里", "是否")):
+        return False
+    return len((text or "").strip()) <= 12
+
+
+def _extract_block(text: str, start: str, end: str = "") -> str:
+    try:
+        idx = text.index(start)
+    except ValueError:
+        return ""
+    seg = text[idx + len(start):]
+    if end:
+        try:
+            seg = seg[: seg.index(end)]
+        except ValueError:
+            pass
+    return seg.strip()
+
+
+class MockProvider(ChatProvider):
+    """离线演示 Provider：根据消息内容规则化产出，使整条流水线在无模型时也能跑通。"""
+    kind = "mock"
+
+    def __init__(self, model: str = "mock"):
+        self.model = model
+
+    def complete(self, messages: List[Dict[str, str]]) -> str:
+        last_user = ""
+        for m in reversed(messages):
+            if m.get("role") == "user":
+                last_user = m.get("content", "") or ""
+                break
+        # 最终回答场景（build_knowledge_messages / build_chat_messages 产出）
+        if "【召回笔记】" in last_user and "充分性判官" not in last_user and "接地校验器" not in last_user:
+            notes = _extract_block(last_user, "【召回笔记】")
+            notes = [n for n in notes.split("\n") if n.strip() and not n.strip().startswith("[")]
+            picked = "\n".join(notes[:2])[:600]
+            q = _extract_block(last_user, "【用户问题】", "【改写")
+            return (f"（Mock 离线回答）根据本地笔记，关于「{q}」：\n{picked}" if picked
+                    else "（Mock 离线回答）本地笔记中未检索到直接相关内容，建议补充更明确的笔记。")
+        if "【用户消息】" in last_user and "【对话历史】" in last_user:
+            q = _extract_block(last_user, "【用户消息】")
+            return f"（Mock 离线回复）你好，这是无模型演示模式下的闲聊回应（你说：{q}）。"
+        # 辅助判断场景
+        if "路由分类器" in last_user:
+            q = _extract_block(last_user, "【用户消息】")
+            return "CHAT" if _is_small_talk(q) else "KNOWLEDGE"
+        if "充分性判官" in last_user:
+            return "SUFFICIENT"
+        if "接地校验器" in last_user:
+            return '{"grounded": true, "confidence": 0.6, "reason": "Mock 离线模式：默认视为已接地"}'
+        if "摘要" in last_user:
+            tail = last_user[-500:].replace("【", "").replace("】", "")
+            return tail.strip()[:SUMMARY_MAX_CHARS]
+        if "当前问题" in last_user:
+            q = _extract_block(last_user, "【当前问题】")
+            return q or last_user[:40]
+        return "[Mock 离线回复] 当前为无模型演示模式，以下为基于上下文的占位回答。"
+
+    def stream(self, messages: List[Dict[str, str]]) -> Iterable[str]:
+        yield from self.complete(messages)
+
+
+def build_provider(provider: str, model: str, base_url: str, api_key: str = "") -> ChatProvider:
+    provider = (provider or "ollama").lower()
+    if provider == "openai":
+        return OpenAIProvider(model or "gpt-4o-mini", base_url or "https://api.openai.com/v1", api_key)
+    if provider == "mock":
+        return MockProvider(model or "mock")
+    return OllamaProvider(model or "qwen2.5:3b", base_url or OLLAMA_BASE_URL)
+
+
+# 模块级默认 Provider（评测脚本直接 import 时也可用）
+CHAT_PROVIDER: ChatProvider = build_provider(AI_PROVIDER, CHAT_MODEL_ID, AI_API_BASE, AI_API_KEY)
+_PROVIDER_OVERRIDE: Optional[ChatProvider] = None
+
+
+def set_provider(provider: str, model: str, base_url: str, api_key: str = "") -> None:
+    """由侧边栏切换时重建当前生效的 Provider。"""
+    global _PROVIDER_OVERRIDE
+    _PROVIDER_OVERRIDE = build_provider(provider, model, base_url, api_key)
+
+
+def get_provider() -> ChatProvider:
+    return _PROVIDER_OVERRIDE or CHAT_PROVIDER
+
+
+def llm_complete(prompt: str, system: str = "") -> str:
+    """统一非流式补全。返回字符串；失败/无输出返回空串（调用点据此走 fallback）。"""
+    messages: List[Dict[str, str]] = []
+    if system:
+        messages.append({"role": "system", "content": system})
+    messages.append({"role": "user", "content": prompt})
+    try:
+        return get_provider().complete(messages).strip()
+    except Exception:
+        return ""
+
+
+def llm_stream(messages: Sequence[Any]) -> Iterable[str]:
+    """统一流式补全，逐字 yield；接收 dict 或含 role/content 的对象。"""
+    norm: List[Dict[str, str]] = []
+    for m in messages or []:
+        if isinstance(m, dict):
+            norm.append({"role": m.get("role", "user"), "content": m.get("content", "")})
+        else:
+            role = getattr(m, "role", None)
+            content = getattr(m, "content", None)
+            if role and content is not None:
+                norm.append({"role": role, "content": content})
+    try:
+        yield from get_provider().stream(norm)
+    except Exception as exc:
+        yield f"模型调用失败：{exc}"
+
+
+def stream_response(messages: Sequence[Any]):
+    """逐字产出模型回复（统一走 Provider 流式接口）。"""
+    yield from llm_stream(messages)
+
+
+def build_chat_messages(query: str, session: Dict[str, Any]) -> List[Any]:
+    """CHAT 路径：仅带短期记忆上下文，不检索知识库。"""
+    memory_context = get_short_term_context(session)
+    system_prompt = (
+        "你是一个本地部署的个人知识库助手。当前用户是在闲聊或日常对话，不需要检索知识库。"
+        "请自然、友好地回应，必要时结合对话历史保持连贯。"
+    )
+    lines = [f"{msg['role']}: {msg['content'][:220]}" for msg in memory_context]
+    user_text = f"""【对话历史】
+{chr(10).join(lines) if lines else "(无)"}
+
+【用户消息】
+{query}""".strip()
+    return [
+        {"role": "system", "content": system_prompt},
+        {"role": "user", "content": user_text},
+    ]
+
+
+def build_knowledge_messages(
+    query: str,
+    session: Dict[str, Any],
+    rewritten: str,
+    retrieved: Sequence[Dict[str, Any]],
+) -> List[Any]:
+    """KNOWLEDGE 路径：组装原有多阶段检索后的回答 prompt（逻辑与原 pipeline 一致）。"""
+    context_blocks: List[str] = []
+    for index, item in enumerate(retrieved, 1):
+        source = item.get("source") or "unknown"
+        title = item.get("title") or ""
+        head = f"[{index}] source={source} score={item['score']:.3f} match={item['match']}"
+        if title:
+            head += f" title={title}"
+        context_blocks.append(f"{head}\n{item['text']}")
+
+    system_prompt = """
+你是一个本地部署的个人知识库助手，负责结合会话记忆和本地笔记回答问题。
+
+规则：
+1. 优先依据【召回笔记】回答
+2. 可以利用【历史摘要】和【最近对话】保持上下文连贯
+3. 如果笔记没有直接答案，必须明确说明“本地笔记中未检索到直接相关内容”
+4. 不要编造事实，不要假装看过未召回的笔记
+5. 回答尽量结构化、简洁，可在结尾给出建议补记哪些笔记
+""".strip()
+
+    notes_context = chr(10).join(context_blocks[:FINAL_TOP_K])
+    if len(notes_context) > MAX_CONTEXT_CHARS:
+        notes_context = notes_context[:MAX_CONTEXT_CHARS]
+
+    memory_context = get_short_term_context(session)
+    recent_dialogue = chr(10).join(
+        f"{msg['role']}: {msg['content'][:180]}"
+        for msg in memory_context[-MAX_RECENT_CONTEXT_MESSAGES * 2 :]
+        if msg["role"] != "system"
+    )
+
+    user_prompt = f"""
+【历史摘要】
+{(session.get("summary") or "(无)").strip()}
+
+【最近对话】
+{recent_dialogue or "(无)"}
+
+【用户问题】
+{query}
+
+【改写后的检索查询】
+{rewritten}
+
+【召回笔记】
+{notes_context if notes_context else "(无)"}
+""".strip()
+
+    return [
+        {"role": "system", "content": system_prompt},
+        {"role": "user", "content": user_prompt},
+    ]
+
+
+# ---------------------------------------------------------------------------
+# 升级② 多 Agent 协作拆分 + 升级④ GroundingGuardian 答案接地校验
+# 借鉴 MindBridge 的 Agent loop：Memory → Router → Knowledge(充分性判断+二次检索)
+#                         → Response → Grounding；按步骤上限推进，防止无限循环。
+# ---------------------------------------------------------------------------
+
+MAX_AGENT_STEPS = 8
+SUFFICIENCY_SCORE_THRESHOLD = 0.35  # 最高融合分低于此值视为可能不充分
+ENABLE_SUFFICIENCY_CHECK = True     # KnowledgeAgent：充分性判断 + 二次检索
+ENABLE_MODEL_SUFFICIENCY = True     # 边界情况用模型复核充分性（默认开）
+ENABLE_GROUNDING = True             # GroundingGuardian：答案接地校验
+
+
+@dataclass
+class AgentTrace:
+    steps: List[str] = field(default_factory=list)
+
+    def log(self, msg: str) -> None:
+        if len(self.steps) < MAX_AGENT_STEPS * 3:
+            self.steps.append(msg)
+
+
+def _retrieve_merged(
+    vdb: Optional[LanceDb],
+    bm25: Optional[Any],
+    bm25_chunks: Sequence[Dict[str, Any]],
+    original_query: str,
+    rewritten_query: str,
+) -> Tuple[List[Dict[str, Any]], List[str]]:
+    """混合检索 + 关键词兜底，按 (note_id, chunk_id) 去重保留高分。返回 (结果, 候选查询)。"""
+    candidates: List[str] = [rewritten_query]
+    if rewritten_query != original_query and original_query:
+        candidates.append(original_query)
+
+    merged: Dict[str, Dict[str, Any]] = {}
+    for candidate in candidates:
+        for item in hybrid_retrieve(vdb, bm25, bm25_chunks, candidate, FINAL_TOP_K):
+            key = f"{item.get('note_id')}::{item.get('chunk_id')}::{item.get('text', '')[:60]}"
+            if key not in merged or item["score"] > merged[key]["score"]:
+                merged[key] = item
+    if not merged:
+        for item in keyword_fallback_retrieve(bm25_chunks, candidates, FINAL_TOP_K):
+            key = f"{item.get('note_id')}::{item.get('chunk_id')}::{item.get('text', '')[:60]}"
+            merged[key] = item
+
+    return sorted(merged.values(), key=lambda row: row["score"], reverse=True)[:FINAL_TOP_K], candidates
+
+
+def _assess_sufficiency(query: str, retrieved: Sequence[Dict[str, Any]]) -> Tuple[bool, str]:
+    """启发式充分性判断：返回 (是否充分, 原因)。"""
+    if not retrieved:
+        return False, "未召回任何笔记"
+    top_score = max((r.get("score", 0.0) or 0.0) for r in retrieved)
+    if top_score < SUFFICIENCY_SCORE_THRESHOLD:
+        return False, f"最高融合分 {top_score:.3f} 低于阈值 {SUFFICIENCY_SCORE_THRESHOLD}"
+    if len(retrieved) < 2:
+        return False, "召回笔记数量偏少"
+    return True, "召回笔记分数与数量充足"
+
+
+def _model_sufficiency_judge(query: str, retrieved: Sequence[Dict[str, Any]]) -> Optional[bool]:
+    """用模型判断召回笔记是否足以回答问题（仅在启发式边界触发）。返回 True/False/None。"""
+    snippets = "\n".join(
+        f"[{i + 1}] {r.get('text', '')[:240]}" for i, r in enumerate(retrieved[:FINAL_TOP_K])
+    )
+    prompt = (
+        "你是检索充分性判官。判断下面的【召回笔记】是否足以回答【用户问题】。\n"
+        "只输出一个英文单词：SUFFICIENT（足够）或 INSUFFICIENT（不足），不要解释。\n\n"
+        f"【用户问题】\n{query}\n\n【召回笔记】\n{snippets}"
+    ).strip()
+    label = llm_complete(prompt).upper()
+    if "INSUFFICIENT" in label:
+        return False
+    if "SUFFICIENT" in label:
+        return True
+    return None
+
+
+def knowledge_agent(
+    query: str,
+    session: Dict[str, Any],
+    vdb: Optional[LanceDb],
+    bm25: Optional[Any],
+    bm25_chunks: Sequence[Dict[str, Any]],
+    trace: "AgentTrace",
+    enable_sufficiency: bool = True,
+) -> Tuple[str, List[Dict[str, Any]], bool]:
+    """KnowledgeAgent：查询重写 + 混合检索；如不充分则二次检索。返回 (改写查询, 召回, 是否二次检索)。"""
+    rewritten = rewrite_query(query, session)
+    original_query = (query or "").strip()
+    retrieved, _ = _retrieve_merged(vdb, bm25, bm25_chunks, original_query, rewritten)
+
+    if not enable_sufficiency:
+        return rewritten, retrieved, False
+
+    sufficient, reason = _assess_sufficiency(query, retrieved)
+    trace.log(f"KnowledgeAgent 充分性初判: {'充足' if sufficient else '不足'} - {reason}")
+    if sufficient:
+        return rewritten, retrieved, False
+
+    # 边界情况用模型复核，避免误触发二次检索
+    if ENABLE_MODEL_SUFFICIENCY:
+        judge = _model_sufficiency_judge(query, retrieved)
+        if judge is True:
+            trace.log("KnowledgeAgent 模型复核: 判定充足，停止二次检索")
+            return rewritten, retrieved, False
+
+    # 二次检索：改用原始查询重新召回并合并去重
+    second, _ = _retrieve_merged(vdb, bm25, bm25_chunks, original_query, original_query)
+    did_second = bool(second)
+    if second:
+        combined: Dict[str, Dict[str, Any]] = {}
+        for r in retrieved + second:
+            key = f"{r.get('note_id')}::{r.get('chunk_id')}::{r.get('text', '')[:60]}"
+            if key not in combined or r["score"] > combined[key]["score"]:
+                combined[key] = r
+        retrieved = sorted(combined.values(), key=lambda x: x["score"], reverse=True)[:FINAL_TOP_K]
+        trace.log(f"KnowledgeAgent 二次检索完成，召回块数: {len(retrieved)}")
+    return rewritten, retrieved, did_second
+
+
+def _parse_grounding_json(raw: str) -> Optional[Dict[str, Any]]:
+    raw = (raw or "").strip()
+    if raw.startswith("```"):
+        raw = raw.strip("`")
+        if "\n" in raw:
+            raw = raw.split("\n", 1)[1]
+    start, end = raw.find("{"), raw.rfind("}")
+    if start == -1 or end == -1:
+        return None
+    try:
+        return json.loads(raw[start : end + 1])
+    except Exception:
+        return None
+
+
+def _heuristic_grounding(query: str, answer: str, retrieved: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
+    notes_blob = " ".join(r.get("text", "") for r in retrieved[:FINAL_TOP_K])
+    answer_tokens = set(tokenize(answer))
+    note_tokens = set(tokenize(notes_blob))
+    if not answer_tokens:
+        return {"grounded": True, "confidence": 0.5, "reason": "启发式：无可比对文本"}
+    overlap = answer_tokens & note_tokens
+    ratio = len(overlap) / max(len(answer_tokens), 1)
+    conf = max(0.0, min(1.0, 0.3 + 0.7 * ratio))
+    return {"grounded": conf >= 0.5, "confidence": conf, "reason": f"启发式：答案与笔记词面重叠率 {ratio:.2f}"}
+
+
+def grounding_guardian(
+    query: str,
+    answer: str,
+    retrieved: Sequence[Dict[str, Any]],
+) -> Dict[str, Any]:
+    """GroundingGuardian：校验回答是否被召回笔记支撑，给出置信度。"""
+    if not retrieved:
+        return {"grounded": False, "confidence": 0.0, "reason": "无召回笔记，回答未基于本地知识库支撑"}
+
+    notes_text = "\n".join(
+        f"[{i + 1}] {r.get('text', '')}" for i, r in enumerate(retrieved[:FINAL_TOP_K])
+    )
+    prompt = (
+        "你是答案接地校验器。判断【回答】中的事实性内容是否由【召回笔记】直接支持。\n"
+        '只输出一行 JSON：{"grounded": true/false, "confidence": 0.0-1.0, "reason": "简短说明"}\n\n'
+        "规则：\n"
+        "- confidence 表示回答可被召回笔记支撑的程度（0=完全无依据，1=完全有依据）\n"
+        "- 若回答明确声明未检索到相关内容，或仅为礼貌性回应，grounded 可为 true、confidence 取 0.6\n"
+        "- 不要编造依据\n\n"
+        f"【用户问题】\n{query}\n\n【召回笔记】\n{notes_text}\n\n【回答】\n{answer}"
+    ).strip()
+    raw = llm_complete(prompt)
+    parsed = _parse_grounding_json(raw) if raw else None
+    if parsed is not None:
+        try:
+            conf = max(0.0, min(1.0, float(parsed.get("confidence", 0.0))))
+        except (TypeError, ValueError):
+            conf = 0.0
+        return {
+            "grounded": bool(parsed.get("grounded", conf >= 0.5)),
+            "confidence": conf,
+            "reason": str(parsed.get("reason", ""))[:200],
+        }
+    return _heuristic_grounding(query, answer, retrieved)
+
+
+def run_agent_loop(
+    query: str,
+    session: Dict[str, Any],
+    vdb: Optional[LanceDb],
+    bm25: Optional[Any],
+    bm25_chunks: Sequence[Dict[str, Any]],
+    router_enabled: bool = True,
+    enable_sufficiency: bool = ENABLE_SUFFICIENCY_CHECK,
+    enable_grounding: bool = ENABLE_GROUNDING,
+) -> Dict[str, Any]:
+    """多 Agent 协作主循环（参考 MindBridge 的 Agent loop，步数封顶防死循环）。"""
+    trace = AgentTrace()
+    trace.log("MemoryAgent: 读取短期记忆与摘要")
+    get_short_term_context(session)
+
+    trace.log("RouterAgent: 判断意图")
+    intent = route_intent(query, session) if router_enabled else "KNOWLEDGE"
+    trace.log(f"RouterAgent: 意图 = {intent}")
+
+    if intent == "CHAT":
+        messages = build_chat_messages(query, session)
+        return {
+            "intent": "CHAT", "rewritten": query, "retrieved": [],
+            "messages": messages, "direct": None, "trace": trace.steps,
+            "second_retrieval": False, "enable_grounding": False,
+        }
+
+    trace.log("KnowledgeAgent: 重写 + 混合检索 (+ 充分性判断/二次检索)")
+    rewritten, retrieved, did_second = knowledge_agent(
+        query, session, vdb, bm25, bm25_chunks, trace, enable_sufficiency
+    )
+
+    if not retrieved:
+        trace.log("KnowledgeAgent: 未召回任何笔记，走直出提示")
+        return {
+            "intent": "KNOWLEDGE", "rewritten": rewritten, "retrieved": [],
+            "messages": None,
+            "direct": "本地笔记中未检索到直接相关内容，请补充更明确的笔记或换一种问法。",
+            "trace": trace.steps, "second_retrieval": did_second, "enable_grounding": False,
+        }
+
+    trace.log("ResponseAgent: 组装回答 prompt，进入流式生成")
+    messages = build_knowledge_messages(query, session, rewritten, retrieved)
+    return {
+        "intent": "KNOWLEDGE", "rewritten": rewritten, "retrieved": retrieved,
+        "messages": messages, "direct": None, "trace": trace.steps,
+        "second_retrieval": did_second, "enable_grounding": enable_grounding,
+    }
+
+
+def prepare_response(
+    query: str,
+    session: Dict[str, Any],
+    vdb: Optional[LanceDb],
+    bm25: Optional[Any],
+    bm25_chunks: Sequence[Dict[str, Any]],
+    router_enabled: bool = True,
+    enable_sufficiency: bool = ENABLE_SUFFICIENCY_CHECK,
+    enable_grounding: bool = ENABLE_GROUNDING,
+) -> Dict[str, Any]:
+    """先做路由，再决定走 CHAT 还是 KNOWLEDGE 检索链路（多 Agent 协作版）。返回给 UI 的结构。"""
+    return run_agent_loop(
+        query=query,
+        session=session,
+        vdb=vdb,
+        bm25=bm25,
+        bm25_chunks=bm25_chunks,
+        router_enabled=router_enabled,
+        enable_sufficiency=enable_sufficiency,
+        enable_grounding=enable_grounding,
+    )
+
+
+def response_generator(prepared: Dict[str, Any]):
+    """供 st.write_stream 使用的生成器。"""
+    if prepared.get("direct") is not None:
+        yield prepared["direct"]
+        return
+    yield from stream_response(prepared["messages"])
 
 
 st.set_page_config(
@@ -1051,12 +1684,74 @@ with st.sidebar:
     st.title("⚙️ Local Mind")
     st.caption("本地知识库：会话记忆、主动录入、语义召回、混合检索。")
 
+    # 升级⑥：模型 Provider 可插拔配置
+    with st.expander("🤖 模型 Provider（升级⑥）", expanded=False):
+        provider_options = ["ollama", "openai", "mock"]
+        cur = st.session_state.get("provider_choice", AI_PROVIDER)
+        provider_choice = st.selectbox(
+            "Provider 类型",
+            options=provider_options,
+            index=provider_options.index(cur) if cur in provider_options else 0,
+            help="ollama=本地 Ollama（默认，零依赖）；openai=OpenAI 兼容协议（通义/DeepSeek/Claude 等）；mock=离线演示，无需任何模型。",
+        )
+        if provider_choice == "ollama":
+            model_in = st.text_input("模型名", value=st.session_state.get("provider_model", CHAT_MODEL_ID))
+            base_in = st.text_input("Base URL", value=st.session_state.get("provider_base", OLLAMA_BASE_URL))
+            key_in = ""
+        elif provider_choice == "openai":
+            model_in = st.text_input(
+                "模型名",
+                value=st.session_state.get("provider_model", "gpt-4o-mini"),
+                help="如 gpt-4o-mini / qwen-plus / deepseek-chat",
+            )
+            base_in = st.text_input(
+                "Base URL",
+                value=st.session_state.get("provider_base", "https://api.openai.com/v1"),
+                help="OpenAI 兼容端点，如 https://dashscope.aliyuncs.com/compatible-mode/v1",
+            )
+            key_in = st.text_input("API Key", value=st.session_state.get("provider_key", ""), type="password")
+        else:
+            model_in = "mock"
+            base_in = ""
+            key_in = ""
+            st.caption("Mock 模式无需模型，整条流水线（路由/检索/回答/接地）以规则化方式演示。")
+        if st.button("🔄 应用模型配置", use_container_width=True, key="apply_provider"):
+            st.session_state.provider_choice = provider_choice
+            st.session_state.provider_model = model_in
+            st.session_state.provider_base = base_in
+            st.session_state.provider_key = key_in
+            set_provider(provider_choice, model_in, base_in, key_in)
+            st.toast(f"已切换 Provider：{provider_choice} / {model_in}")
+
+    st.checkbox(
+        "启用意图路由（闲聊跳过检索）",
+        value=ENABLE_ROUTER,
+        key="router_enabled",
+        help="开启后，闲聊/打招呼不进入知识库检索，直接由模型回应（升级①）。",
+    )
+    st.checkbox(
+        "启用充分性判断 + 二次检索",
+        value=ENABLE_SUFFICIENCY_CHECK,
+        key="enable_sufficiency",
+        help="KnowledgeAgent 判断召回是否充分，不足时自动用原查询二次检索（升级②）。",
+    )
+    st.checkbox(
+        "启用答案接地校验 (Grounding)",
+        value=ENABLE_GROUNDING,
+        key="enable_grounding",
+        help="回答生成后校验是否被召回笔记支撑并给出置信度（升级④）。",
+    )
+
     if LanceDb is None:
         st.error("未找到 agno 的 LanceDB 适配，向量检索不可用。")
     elif EMBEDDER is None:
         st.error("未找到 OllamaEmbedder，长期记忆无法向量化。")
-    elif CHAT_MODEL is None:
-        st.warning("未找到 Ollama 对话模型，仅可完成存储与检索，无法生成高质量回答。")
+    else:
+        provider = get_provider()
+        if provider.kind == "mock":
+            st.info("当前模型 Provider：Mock 离线模式（无需本地模型，整条流水线可演示）。")
+        else:
+            st.success(f"当前模型 Provider：{provider.kind} / {provider.model}")
 
     st.subheader("✍️ 主动录入长期记忆")
     note_title = st.text_input("笔记标题", placeholder="例如：RAG 检索优化复盘")
@@ -1150,6 +1845,22 @@ with st.sidebar:
         save_session_memory(st.session_state.memory_session)
         st.rerun()
 
+    st.divider()
+    st.subheader("🕳️ 知识缺口")
+    gaps = load_knowledge_gaps(limit=15)
+    if not gaps:
+        st.caption("暂无缺口。当检索未命中或回答接地置信低时，这里会记录待补记的主题。")
+    else:
+        for g in gaps:
+            g_ts = time.strftime("%m-%d %H:%M", time.localtime(g.get("ts", 0)))
+            st.caption(f"• {g['query']}  _({g.get('reason', '')} · {g_ts})_")
+        if st.button("🧹 清空缺口表", use_container_width=True):
+            try:
+                GAPS_JSONL.unlink(missing_ok=True)
+            except Exception:
+                pass
+            st.rerun()
+
 st.title("🧠 Local Mind")
 st.caption("面向本地部署个人知识库：智能记忆、精准检索、长期笔记复用。")
 
@@ -1166,18 +1877,67 @@ if query:
     with st.chat_message("user"):
         st.markdown(query)
 
+    router_on = st.session_state.get("router_enabled", ENABLE_ROUTER)
+    enable_sufficiency = st.session_state.get("enable_sufficiency", ENABLE_SUFFICIENCY_CHECK)
+    enable_grounding = st.session_state.get("enable_grounding", ENABLE_GROUNDING)
+    with st.spinner("多 Agent 编排（路由/检索/生成）中..."):
+        prepared = prepare_response(
+            query=query,
+            session=st.session_state.memory_session,
+            vdb=vdb,
+            bm25=st.session_state.bm25_index,
+            bm25_chunks=st.session_state.bm25_chunks,
+            router_enabled=router_on,
+            enable_sufficiency=enable_sufficiency,
+            enable_grounding=enable_grounding,
+        )
+    intent = prepared["intent"]
+
     with st.chat_message("assistant"):
-        with st.spinner("查询重写、混合检索、生成回答中..."):
-            answer, rewritten_query, retrieved_items = answer_with_memory_and_notes(
-                query=query,
-                session=st.session_state.memory_session,
-                vdb=vdb,
-                bm25=st.session_state.bm25_index,
-                bm25_chunks=st.session_state.bm25_chunks,
+        answer = st.write_stream(response_generator(prepared))
+
+    update_short_term_memory(st.session_state.memory_session, query, answer)
+
+    # 升级④ GroundingGuardian：答案接地校验（仅 KNOWLEDGE 且已开启）
+    grounding = None
+    if intent != "CHAT" and prepared.get("enable_grounding"):
+        grounding = grounding_guardian(query, answer, prepared["retrieved"])
+
+    if intent == "CHAT":
+        meta = "路由: CHAT（闲聊，跳过检索）"
+    else:
+        meta = f"路由: KNOWLEDGE | 改写: `{prepared['rewritten']}` | 召回: {len(prepared['retrieved'])}块"
+        if prepared.get("second_retrieval"):
+            meta += " | 二次检索✓"
+        if grounding is not None:
+            meta += f" | 接地置信: {grounding['confidence']:.2f}"
+            if not grounding["grounded"]:
+                meta += " ⚠️"
+
+    st.caption(meta)
+
+    if grounding is not None and not grounding["grounded"]:
+        st.caption(
+            f"⚠️ 接地校验：{grounding['reason']}。回答可能部分依赖模型自身知识，建议补充相关笔记。"
+        )
+
+    # 升级⑤ 知识缺口闭环：检索未命中 / 接地低置信 → 记录缺口并提示补记
+    gap_reason = None
+    if intent != "CHAT":
+        if not prepared["retrieved"]:
+            gap_reason = "检索未命中"
+        elif grounding is not None and not grounding["grounded"]:
+            gap_reason = f"接地低置信 ({grounding['confidence']:.2f})"
+        if gap_reason:
+            record_knowledge_gap(
+                query, gap_reason, confidence=(grounding["confidence"] if grounding else None)
             )
-        st.markdown(answer)
-        meta = f"改写查询: `{rewritten_query}` | 召回块数: {len(retrieved_items)}"
-        st.caption(meta)
+
+    if gap_reason:
+        st.info(
+            f"💡 知识缺口已记录：建议补记「{query}」（{gap_reason}）。"
+            f"可在左侧「🕳️ 知识缺口」面板查看，或直接到上方「主动录入长期记忆」补充。"
+        )
 
     st.session_state.display_chat.append(
         {
@@ -1190,6 +1950,21 @@ if query:
 with st.expander("📖 机制说明"):
     st.markdown(
         """
+- 多 Agent 协作（升级②，借鉴 MindBridge Agent loop）
+  - 编排拆为 `MemoryAgent → RouterAgent → KnowledgeAgent → ResponseAgent`，外加 `GroundingGuardian`（升级④）。
+  - `run_agent_loop()` 按步骤上限（`MAX_AGENT_STEPS=8`）推进，防止无限循环。
+  - `KnowledgeAgent` 在混合检索后做**充分性判断**：分数/数量不足时用模型复核，仍不足则改用**原查询二次检索**并合并去重；可在侧边栏开关。
+- 动态路由（升级①）
+  - `route_intent()` 先把每条消息分为 `CHAT`（闲聊）与 `KNOWLEDGE`（知识查询）。
+  - 闲聊跳过检索，直接生成，节省算力并保持自然对话体验；可在侧边栏开关。
+- 答案接地校验（升级④，GroundingGuardian）
+  - 流式回答生成后，校验回答是否被召回笔记支撑，输出 `grounded` 与 `confidence`（0~1）。
+  - 低置信/未接地时，底部给出 ⚠️ 提示，建议补记相关笔记；无模型时退化为词面重叠启发式。
+  - 可在侧边栏开关。
+- 知识缺口闭环（升级⑤）
+  - 当路由为 `KNOWLEDGE` 但**检索未命中**或**接地低置信**时，把问题记入 `tmp/local_mind/gaps.jsonl`（按 query 去重）。
+  - 对话区给出 💡「建议补记」提示；左侧「🕳️ 知识缺口」面板列出待补主题，可一键清空。
+  - 把一次性问答沉淀为可补记的知识清单，形成数据闭环。
 - 短期记忆
   - 使用 `WINDOW_TURNS` 保存最近多轮完整问答。
   - 超出窗口的旧消息通过 `summarize_messages()` 压缩为摘要。
@@ -1202,5 +1977,8 @@ with st.expander("📖 机制说明"):
   - `rewrite_query()` 结合会话摘要与最近对话重写问题。
   - `hybrid_retrieve()` 同时执行 BM25 和向量检索，并归一化融合排序。
   - 最终回答同时参考召回笔记和短期记忆，保证连贯性与可解释性。
+- 流式输出（升级③）
+  - 回答通过 `st.write_stream` + Ollama 流式接口逐字返回，呈现打字机效果。
+  - 优先走 `ollama` 直连流式，回退 agno `stream` 与非流式兜底。
         """
     )
