@@ -1,0 +1,17 @@
+flowchart TD
+    IN(["用户输入"]) --> MEM["MemoryAgent\n载入短期记忆 / 摘要"]
+    MEM --> R{"RouterAgent\nroute_intent()"}
+    R -->|"CHAT 闲聊"| RESP["ResponseAgent\n直接生成（不检索）"]
+    R -->|"KNOWLEDGE 知识"| K["KnowledgeAgent\n混合检索 + 充分性判断"]
+    K --> SUF{"充分性达标?\nscore / 数量"}
+    SUF -->|"否"| SEC["模型复核 → 原查询二次检索 → 合并去重"]
+    SEC --> SUF
+    SUF -->|"是"| RESP
+    RESP --> G{"GroundingGuardian\ngrounded? confidence?"}
+    G -->|"低置信 / 未接地"| GAP["写入 gaps.jsonl\n底部 ⚠️ 提示"]
+    G -->|"接地通过"| OUT(["流式输出回答"])
+    GAP --> OUT
+    RESP --> OUT
+    OUT --> GUARD{"步数 < MAX_AGENT_STEPS=8 ?"}
+    GUARD -->|"否"| END(["结束本轮"])
+    GUARD -->|"是"| R

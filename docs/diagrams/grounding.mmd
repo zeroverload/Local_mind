@@ -1,0 +1,9 @@
+flowchart TD
+    A["流式回答生成完成"] --> G{"grounding_guardian()\ngrounded? confidence?"}
+    G -->|"有模型"| M["模型核对\n回答 vs 召回笔记"]
+    G -->|"无模型"| H["词面重叠启发式"]
+    M --> R{"接地通过?\nconfidence ≥ 阈值"}
+    H --> R
+    R -->|"是"| OK["标注置信度标签\n流式输出"]
+    R -->|"否 / 低置信"| GAP["写入 gaps.jsonl\n⚠️ 底部提示建议补记"]
+    GAP --> OK

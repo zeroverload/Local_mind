@@ -3,7 +3,7 @@ __pycache__/
 *.pyd
 .Python
 .workbuddy/
-docs/
+学习笔记/
 .codex
 
 # Virtual envs

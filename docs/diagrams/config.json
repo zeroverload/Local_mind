@@ -1,0 +1,35 @@
+{
+  "theme": "base",
+  "themeVariables": {
+    "fontFamily": "Segoe UI, PingFang SC, Microsoft YaHei, sans-serif",
+    "fontSize": "16px",
+    "background": "#f8fafc",
+    "primaryColor": "#eef2ff",
+    "primaryBorderColor": "#6366f1",
+    "primaryTextColor": "#1e1b4b",
+    "lineColor": "#64748b",
+    "secondaryColor": "#ecfeff",
+    "secondaryBorderColor": "#0891b2",
+    "tertiaryColor": "#fef3c7",
+    "tertiaryBorderColor": "#d97706",
+    "clusterBkg": "#f8fafc",
+    "clusterBorder": "#cbd5e1",
+    "edgeLabelBackground": "#ffffff",
+    "nodeBorder": "#6366f1",
+    "mainBkg": "#eef2ff",
+    "titleColor": "#0f172a"
+  },
+  "themeCSS": "text { font-family: 'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif; } .node rect, .node circle, .node ellipse, .node polygon, .node path { rx: 8px; ry: 8px; stroke-width: 1.5px; filter: drop-shadow(0 2px 5px rgba(15,23,42,0.12)); } .edgePath path { stroke-width: 1.6px; } .edgeLabel rect { rx: 6px; ry: 6px; } .cluster rect { rx: 14px; ry: 14px; stroke-width: 1.5px; filter: drop-shadow(0 2px 6px rgba(15,23,42,0.08)); } .actor { rx: 8px; ry: 8px; }",
+  "flowchart": {
+    "curve": "basis",
+    "padding": 24,
+    "nodeSpacing": 55,
+    "rankSpacing": 60,
+    "htmlLabels": true
+  },
+  "sequence": {
+    "useMaxWidth": true,
+    "mirrorActors": false,
+    "showSequenceNumbers": true
+  }
+}

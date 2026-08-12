@@ -1,0 +1,59 @@
+flowchart TB
+    subgraph UI["① 交互层"]
+        U["Streamlit 界面\n对话区 + 侧边栏配置"]
+    end
+    subgraph ORCH["② 编排层 (run_agent_loop, MAX_AGENT_STEPS=8)"]
+        MEM["MemoryAgent"]
+        ROUTE["RouterAgent"]
+        KNOW["KnowledgeAgent"]
+        RESP["ResponseAgent"]
+        GROUND["GroundingGuardian"]
+    end
+    subgraph RET["③ 检索层"]
+        RW["查询重写"]
+        BM25["BM25 词法"]
+        VEC["向量检索"]
+        FUSE["融合 + 关键词回退"]
+    end
+    subgraph KB["④ 知识层"]
+        NOTES["notes.jsonl 笔记"]
+        VDB[("LanceDB 向量索引")]
+        DOC["PDF/DOCX/PPTX 摄入"]
+    end
+    subgraph PROV["⑤ 模型层 (可插拔 ChatProvider)"]
+        OLL["OllamaProvider"]
+        OAI["OpenAIProvider"]
+        MOCK["MockProvider"]
+    end
+
+    U --> MEM --> ROUTE
+    ROUTE -->|"KNOWLEDGE"| KNOW
+    ROUTE -->|"CHAT"| RESP
+    KNOW --> RW
+    RW --> BM25
+    RW --> VEC
+    BM25 --> FUSE
+    VEC --> FUSE
+    FUSE --> KNOW
+    KNOW --> RESP
+    RESP --> GROUND --> U
+    DOC --> NOTES
+    DOC --> VDB
+    KNOW --> VDB
+    RESP --> OLL
+    RESP --> OAI
+    RESP --> MOCK
+    GROUND --> OLL
+    GROUND --> OAI
+    GROUND --> MOCK
+
+    classDef layerUI fill:#e0e7ff,stroke:#4338ca,color:#1e1b4b;
+    classDef layerORCH fill:#cffafe,stroke:#0e7490,color:#083344;
+    classDef layerRET fill:#fef3c7,stroke:#b45309,color:#451a03;
+    classDef layerKB fill:#dcfce7,stroke:#15803d,color:#052e16;
+    classDef layerPROV fill:#f3e8ff,stroke:#7e22ce,color:#3b0764;
+    class UI layerUI;
+    class ORCH layerORCH;
+    class RET layerRET;
+    class KB layerKB;
+    class PROV layerPROV;

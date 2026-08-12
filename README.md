@@ -4,7 +4,7 @@
 
 Local Mind 基于 `Streamlit + Ollama + LanceDB` 构建，面向个人笔记、学习资料与文档为中心的问答场景。它在经典 RAG 之上，借鉴多 Agent 编排思想做了七项升级：**动态路由、多 Agent 协作、流式输出、答案接地校验、知识缺口闭环、模型可插拔、量化评测**，让本地知识库既"答得准"也"答得稳"。
 
-> 流程图均使用 [Mermaid](https://mermaid.js.org/) 语法，GitHub / 多数 Markdown 预览器会自动渲染。
+
 
 ---
 
@@ -13,12 +13,13 @@ Local Mind 基于 `Streamlit + Ollama + LanceDB` 构建，面向个人笔记、�
 - [核心能力](#核心能力)
 - [系统架构](#系统架构)
 - [工作流程](#工作流程)
-  - [多 Agent 协作主循环](#1-多-agent-协作主循环)
-  - [动态路由](#2-动态路由)
-  - [混合检索管道](#3-混合检索管道)
-  - [答案接地校验](#4-答案接地校验)
-  - [知识缺口闭环](#5-知识缺口闭环)
-  - [模型可插拔](#6-模型可插拔)
+  - [1. 多 Agent 协作主循环](#1-多-agent-协作主循环)
+  - [2. 动态路由](#2-动态路由)
+  - [3. 混合检索管道](#3-混合检索管道)
+  - [4. 答案接地校验](#4-答案接地校验)
+  - [5. 知识缺口闭环](#5-知识缺口闭环)
+  - [6. 模型可插拔](#6-模型可插拔)
+  - [7. 端到端一次问答时序](#7-端到端一次问答时序)
 - [快速开始](#快速开始)
 - [配置说明](#配置说明)
 - [量化评测](#量化评测)
@@ -49,10 +50,15 @@ Local Mind 把三类互补能力组合成一个实用本地 RAG 系统：
 
 ## 系统架构
 
+![系统整体架构](docs/diagrams/architecture.png)
+
+<details><summary>查看 Mermaid 源码</summary>
+
 ```mermaid
 flowchart TB
     subgraph UI["① 交互层"]
-        U["Streamlit 界面\n对话区 + 侧边栏配置"]
+        U["Streamlit 界面
+对话区 + 侧边栏配置"]
     end
     subgraph ORCH["② 编排层 (run_agent_loop, MAX_AGENT_STEPS=8)"]
         MEM["MemoryAgent"]
@@ -98,7 +104,21 @@ flowchart TB
     GROUND --> OLL
     GROUND --> OAI
     GROUND --> MOCK
+
+    classDef layerUI fill:#e0e7ff,stroke:#4338ca,color:#1e1b4b;
+    classDef layerORCH fill:#cffafe,stroke:#0e7490,color:#083344;
+    classDef layerRET fill:#fef3c7,stroke:#b45309,color:#451a03;
+    classDef layerKB fill:#dcfce7,stroke:#15803d,color:#052e16;
+    classDef layerPROV fill:#f3e8ff,stroke:#7e22ce,color:#3b0764;
+    class UI layerUI;
+    class ORCH layerORCH;
+    class RET layerRET;
+    class KB layerKB;
+    class PROV layerPROV;
 ```
+
+</details>
+
 
 **技术栈**
 
@@ -178,6 +198,30 @@ flowchart TD
 
 `grounding_guardian()` 在流式回答生成后，校验回答是否被召回笔记支撑，输出 `grounded`（是否接地）与 `confidence`（0~1）。低置信 / 未接地时在底部给出 ⚠️ 提示并建议补记；无模型时退化为词面重叠启发式。可在侧边栏「启用答案接地校验」开关。
 
+
+![答案接地校验](docs/diagrams/grounding.png)
+
+<details><summary>查看 Mermaid 源码</summary>
+
+```mermaid
+flowchart TD
+    A["流式回答生成完成"] --> G{"grounding_guardian()
+grounded? confidence?"}
+    G -->|"有模型"| M["模型核对
+回答 vs 召回笔记"]
+    G -->|"无模型"| H["词面重叠启发式"]
+    M --> R{"接地通过?
+confidence ≥ 阈值"}
+    H --> R
+    R -->|"是"| OK["标注置信度标签
+流式输出"]
+    R -->|"否 / 低置信"| GAP["写入 gaps.jsonl
+⚠️ 底部提示建议补记"]
+    GAP --> OK
+```
+
+</details>
+
 ### 5. 知识缺口闭环
 
 路由为 `KNOWLEDGE` 但**检索未命中**或**接地低置信**时，写入 `tmp/local_mind/gaps.jsonl`（按 query 去重），对话区给 💡「建议补记」提示，侧边栏「🕳️ 知识缺口」面板列出待补主题并可一键清空——用户补记后回流知识库，形成数据闭环。
@@ -211,6 +255,62 @@ flowchart TD
 ```
 
 > 本地 Ollama 直连已内置**绕过系统代理**逻辑（`ProxyHandler({})`），避免 Windows 下 urllib 把 `localhost:11434` 误走代理导致连接超时。
+
+### 7. 端到端一次问答时序
+
+一次 KNOWLEDGE 查询的完整调用链：从意图路由、混合检索、充分性复核、流式生成到接地校验，alt 分支展示 CHAT 闲聊的短路路径。
+
+![端到端一次问答时序](docs/diagrams/sequence.png)
+
+<details><summary>查看 Mermaid 源码</summary>
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as 用户
+    participant UI as Streamlit 界面
+    participant MEM as MemoryAgent
+    participant RT as RouterAgent
+    participant KN as KnowledgeAgent
+    participant PR as ChatProvider<br/>(Ollama)
+    participant GND as GroundingGuardian
+    participant KB as 知识库<br/>(notes + LanceDB)
+
+    U->>UI: 输入问题
+    UI->>MEM: 载入短期记忆 + 历史摘要
+    MEM-->>UI: 带上下文的对话历史
+    UI->>RT: route_intent(消息)
+    RT->>PR: 模型分类 CHAT / KNOWLEDGE
+    PR-->>RT: 意图标签
+    alt 意图 = CHAT（闲聊）
+        RT-->>UI: 跳过检索
+        UI->>PR: 直接生成回答
+    else 意图 = KNOWLEDGE（知识）
+        RT->>KN: 进入知识检索
+        KN->>KN: 查询重写 rewrite_query()
+        KN->>KB: BM25 + 向量并行检索
+        KB-->>KN: 候选块
+        KN->>PR: 充分性判断 _model_sufficiency_judge
+        PR-->>KN: 是否充足
+        opt 不充分
+            KN->>KB: 原查询二次检索 + 合并去重
+            KB-->>KN: 补充块
+        end
+        KN-->>UI: 检索上下文 + 引用
+        UI->>PR: stream_response() 流式生成
+        PR-->>UI: token 流（打字机效果）
+        UI->>GND: grounding_guardian(问答)
+        GND->>KB: 核对召回笔记支撑
+        GND-->>UI: grounded + confidence
+        opt 低置信 / 未接地
+            GND->>KB: 写入 gaps.jsonl
+            UI->>U: ⚠️ 建议补记
+        end
+    end
+    UI-->>U: 流式回答 + 置信度标签
+```
+
+</details>
 
 ---
 
@@ -340,6 +440,7 @@ Local_mind/
 ├── run_app_windows.bat        # Windows 运行应用
 ├── run_eval_windows.bat       # Windows 运行评测
 ├── docs/                      # 示例源文档
+│   └── diagrams/              # 架构与流程图 PNG + Mermaid 源文件
 ├── image.png / image-1.png / image-2.png  # 系统展示截图
 └── tmp/                       # 运行时数据：notes.jsonl、会话缓存、LanceDB、gaps.jsonl
 ```

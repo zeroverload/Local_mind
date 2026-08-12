@@ -1,0 +1,8 @@
+flowchart TD
+    CFG{"AI_PROVIDER\n环境变量 / 侧边栏"} --> B["build_provider()"]
+    B --> O["OllamaProvider\n/api/chat 直连流式"]
+    B --> OA["OpenAIProvider\n/v1/chat/completions SSE"]
+    B --> MK["MockProvider\n离线规则引擎"]
+    O --> LOC["本地 Ollama\nqwen2.5:3b"]
+    OA --> EXT["兼容端点\n通义 / DeepSeek / Claude"]
+    MK --> NONE["无需模型\nCI / 离线演示"]

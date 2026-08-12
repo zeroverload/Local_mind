@@ -1,0 +1,5 @@
+flowchart LR
+    D["eval_dataset.json"] --> R1["retrieval_eval.py"]
+    D --> R2["answer_quality_eval.py"]
+    R1 --> M1["Recall@K / Precision@K\nnDCG@K / MRR\n命中率 / 延迟"]
+    R2 --> M2["路由准确率 / 检索命中率\ngrounded_rate / 平均置信度\n答案关键词命中率"]

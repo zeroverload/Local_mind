@@ -1,0 +1,14 @@
+flowchart TD
+    Q["用户问题"] --> RW["查询重写\nrewrite_query()"]
+    RW --> BM["BM25 词法检索"]
+    RW --> VEC["向量检索 (LanceDB)"]
+    BM --> F["分数归一化 + 融合"]
+    VEC --> F
+    F --> D{"检索质量达标?"}
+    D -->|"是"| T["Top-K 召回块"]
+    D -->|"否"| FB["关键词兜底检索"]
+    FB --> T
+    T --> SJ{"充分性判断\n_model_sufficiency_judge"}
+    SJ -->|"不足"| SEC["原查询二次检索 + 合并去重"]
+    SEC --> T
+    SJ -->|"充足"| OUT["输出检索上下文"]

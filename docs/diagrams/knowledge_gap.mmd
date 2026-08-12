@@ -1,0 +1,10 @@
+flowchart TD
+    Q["KNOWLEDGE 查询"] --> R["混合检索"]
+    R --> C{"命中? / 接地置信?"}
+    C -->|"命中且接地"| OK["正常回答"]
+    C -->|"未命中 / 低置信"| GAP["record_knowledge_gap()\n写入 gaps.jsonl"]
+    GAP --> TIP["💡 对话区「建议补记」"]
+    GAP --> PANEL["🕳️ 侧边栏「知识缺口」列表"]
+    PANEL --> ADD["用户补记笔记 / 一键清空"]
+    ADD --> KB["更新本地知识库\nnotes.jsonl + 向量索引"]
+    KB --> R

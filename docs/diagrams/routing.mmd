@@ -1,0 +1,6 @@
+flowchart LR
+    Q["用户消息"] --> FAST["_fast_route()\n规则快判"]
+    FAST -->|"明显闲聊/问候"| CHAT["CHAT\n直接回应"]
+    FAST -->|"含疑问词/知识意图"| MODEL["模型分类\nroute_intent()"]
+    MODEL --> CHAT
+    MODEL --> KNOW["KNOWLEDGE\n进入检索"]

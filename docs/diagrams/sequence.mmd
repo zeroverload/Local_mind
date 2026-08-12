@@ -1,0 +1,43 @@
+sequenceDiagram
+    autonumber
+    actor U as 用户
+    participant UI as Streamlit 界面
+    participant MEM as MemoryAgent
+    participant RT as RouterAgent
+    participant KN as KnowledgeAgent
+    participant PR as ChatProvider<br/>(Ollama)
+    participant GND as GroundingGuardian
+    participant KB as 知识库<br/>(notes + LanceDB)
+
+    U->>UI: 输入问题
+    UI->>MEM: 载入短期记忆 + 历史摘要
+    MEM-->>UI: 带上下文的对话历史
+    UI->>RT: route_intent(消息)
+    RT->>PR: 模型分类 CHAT / KNOWLEDGE
+    PR-->>RT: 意图标签
+    alt 意图 = CHAT（闲聊）
+        RT-->>UI: 跳过检索
+        UI->>PR: 直接生成回答
+    else 意图 = KNOWLEDGE（知识）
+        RT->>KN: 进入知识检索
+        KN->>KN: 查询重写 rewrite_query()
+        KN->>KB: BM25 + 向量并行检索
+        KB-->>KN: 候选块
+        KN->>PR: 充分性判断 _model_sufficiency_judge
+        PR-->>KN: 是否充足
+        opt 不充分
+            KN->>KB: 原查询二次检索 + 合并去重
+            KB-->>KN: 补充块
+        end
+        KN-->>UI: 检索上下文 + 引用
+        UI->>PR: stream_response() 流式生成
+        PR-->>UI: token 流（打字机效果）
+        UI->>GND: grounding_guardian(问答)
+        GND->>KB: 核对召回笔记支撑
+        GND-->>UI: grounded + confidence
+        opt 低置信 / 未接地
+            GND->>KB: 写入 gaps.jsonl
+            UI->>U: ⚠️ 建议补记
+        end
+    end
+    UI-->>U: 流式回答 + 置信度标签
