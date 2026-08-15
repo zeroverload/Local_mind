@@ -55,58 +55,83 @@ def evaluate(
         )
 
     rows: List[Dict[str, Any]] = []
-    for sample in dataset:
+    total = len(dataset)
+    for idx, sample in enumerate(dataset, 1):
         question = sample["question"]
-        expected_keywords = sample.get("expected_keywords", [])
-        expected_source = sample.get("expected_source")
-        keyword_threshold = float(sample.get("keyword_threshold", 0.5))
-        require_source = bool(sample.get("require_source", False))
-        expected_intent = sample.get("expected_intent")
+        print(f"  [{idx}/{total}] {question[:36]}", end="", flush=True)
+        try:
+            expected_keywords = sample.get("expected_keywords", [])
+            expected_source = sample.get("expected_source")
+            keyword_threshold = float(sample.get("keyword_threshold", 0.5))
+            require_source = bool(sample.get("require_source", False))
+            expected_intent = sample.get("expected_intent")
 
-        session = reval.build_session(sample)
-        start = time.perf_counter()
-        prepared = app.prepare_response(
-            query=question,
-            session=session,
-            vdb=vdb,
-            bm25=bm25,
-            bm25_chunks=bm25_chunks,
-            router_enabled=True,
-            enable_sufficiency=True,
-            enable_grounding=False,  # grounding 单独跑，避免重复生成
-        )
-        intent = prepared["intent"]
-        retrieved = prepared["retrieved"]
-        if prepared.get("direct"):
-            answer = prepared["direct"]
-        else:
-            answer = "".join(app.stream_response(prepared["messages"]))
-        latency = time.perf_counter() - start
+            session = reval.build_session(sample)
+            start = time.perf_counter()
+            prepared = app.prepare_response(
+                query=question,
+                session=session,
+                vdb=vdb,
+                bm25=bm25,
+                bm25_chunks=bm25_chunks,
+                router_enabled=True,
+                enable_sufficiency=True,
+                enable_grounding=False,  # grounding 单独跑，避免重复生成
+            )
+            intent = prepared["intent"]
+            retrieved = prepared["retrieved"]
+            if prepared.get("direct"):
+                answer = prepared["direct"]
+            else:
+                answer = "".join(app.stream_response(prepared["messages"]))
 
-        if retrieved:
-            grounding = app.grounding_guardian(question, answer, retrieved)
-        else:
-            grounding = {"grounded": False, "confidence": 0.0, "reason": "无召回笔记，回答未基于本地知识库支撑"}
+            if retrieved:
+                grounding = app.grounding_guardian(question, answer, retrieved)
+            else:
+                grounding = {"grounded": False, "confidence": 0.0, "reason": "无召回笔记，回答未基于本地知识库支撑", "method": "empty"}
+            # 端到端延迟：涵盖 路由+检索+充分性+生成+接地，反映用户真实感知耗时（模型需预热）。
+            latency = time.perf_counter() - start
 
-        answer_kw = reval.keyword_match_ratio(answer, expected_keywords)
+            answer_kw = reval.keyword_match_ratio(answer, expected_keywords)
 
-        rows.append({
-            "question": question,
-            "category": sample.get("category", "default"),
-            "intent": intent,
-            "expected_intent": expected_intent,
-            "routing_correct": (intent == expected_intent) if expected_intent else None,
-            "retrieved_count": len(retrieved),
-            "retrieval_hit": any(
-                reval.is_relevant(it, expected_keywords, expected_source, keyword_threshold, require_source)
-                for it in retrieved
-            ),
-            "grounded": bool(grounding.get("grounded")),
-            "confidence": round(float(grounding.get("confidence", 0.0)), 4),
-            "answer_keyword_hit_rate": round(answer_kw, 4),
-            "answer_len": len(answer),
-            "latency_sec": round(latency, 4),
-        })
+            rows.append({
+                "question": question,
+                "category": sample.get("category", "default"),
+                "intent": intent,
+                "expected_intent": expected_intent,
+                "routing_correct": (intent == expected_intent) if expected_intent else None,
+                "retrieved_count": len(retrieved),
+                "retrieval_hit": any(
+                    reval.is_relevant(it, expected_keywords, expected_source, keyword_threshold, require_source)
+                    for it in retrieved
+                ),
+                "grounded": bool(grounding.get("grounded")),
+                "confidence": round(float(grounding.get("confidence", 0.0)), 4),
+                "grounding_method": grounding.get("method", "model"),
+                "answer_keyword_hit_rate": round(answer_kw, 4),
+                "answer_len": len(answer),
+                "latency_sec": round(latency, 4),
+            })
+            print(f"  -> {intent}, hit={rows[-1]['retrieval_hit']}, grounded={rows[-1]['grounded']}", flush=True)
+        except Exception as exc:  # noqa: BLE001
+            # 单条失败不应中断整轮评测：记录失败并继续，保证仍能产出部分结果。
+            print(f"  -> FAILED: {exc}", flush=True)
+            rows.append({
+                "question": question,
+                "category": sample.get("category", "default"),
+                "intent": "ERROR",
+                "expected_intent": sample.get("expected_intent"),
+                "routing_correct": None,
+                "retrieved_count": 0,
+                "retrieval_hit": False,
+                "grounded": False,
+                "confidence": 0.0,
+                "grounding_method": "error",
+                "answer_keyword_hit_rate": 0.0,
+                "answer_len": 0,
+                "latency_sec": 0.0,
+                "error": str(exc),
+            })
     return rows
 
 
@@ -116,17 +141,28 @@ def summarize(rows: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
     for r in rows:
         intent_counts[r["intent"]] = intent_counts.get(r["intent"], 0) + 1
     routing_correct = [r["routing_correct"] for r in rows if r["routing_correct"] is not None]
+    knowledge_rows = [r for r in rows if r.get("intent") == "KNOWLEDGE"]
+    ktotal = len(knowledge_rows)
+    model_grounded = sum(1 for r in knowledge_rows if r.get("grounding_method") == "model")
     return {
         "total": total,
+        "knowledge_total": ktotal,
         "intent_distribution": intent_counts,
+        # 路由准确率基于全部样本（CHAT + KNOWLEDGE 都有 expected_intent）
         "routing_accuracy": round(sum(1 for c in routing_correct if c) / max(len(routing_correct), 1), 4)
         if routing_correct else None,
-        "retrieval_hit_rate": round(sum(1 for r in rows if r["retrieval_hit"]) / max(total, 1), 4),
-        "grounded_rate": round(sum(1 for r in rows if r["grounded"]) / max(total, 1), 4),
-        "avg_confidence": round(statistics.mean(r["confidence"] for r in rows), 4) if rows else 0.0,
-        "avg_answer_keyword_hit_rate": round(statistics.mean(r["answer_keyword_hit_rate"] for r in rows), 4)
-        if rows else 0.0,
-        "avg_latency_sec": round(statistics.mean(r["latency_sec"] for r in rows), 4) if rows else 0.0,
+        # 以下指标只统计知识类样本：CHAT 闲聊无检索/接地，0 或 1 的占位值会稀释/虚高，
+        # 例如闲聊无关键词使 keyword_match_ratio 恒为 1.0、无召回使 confidence 恒为 0。
+        "retrieval_hit_rate": round(sum(1 for r in knowledge_rows if r["retrieval_hit"]) / max(ktotal, 1), 4)
+        if ktotal else None,
+        "grounded_rate": round(sum(1 for r in knowledge_rows if r["grounded"]) / max(ktotal, 1), 4) if ktotal else None,
+        # 模型接地率：KNOWLEDGE 样本中由模型（而非启发式回退）完成接地校验的比例。
+        # 越低说明接地率越不可信（大量回退到词面重叠启发式）。
+        "model_grounding_rate": round(model_grounded / max(ktotal, 1), 4) if ktotal else None,
+        "avg_confidence": round(statistics.mean(r["confidence"] for r in knowledge_rows), 4) if ktotal else 0.0,
+        "avg_answer_keyword_hit_rate": round(statistics.mean(r["answer_keyword_hit_rate"] for r in knowledge_rows), 4)
+        if ktotal else 0.0,
+        "avg_latency_sec": round(statistics.mean(r["latency_sec"] for r in knowledge_rows), 4) if ktotal else 0.0,
     }
 
 
@@ -148,6 +184,15 @@ def main() -> None:
 
     print(f"\n=== END-TO-END QUALITY EVAL (provider={args.provider}) ===")
     print(f"notes={len(notes)} chunks={len(bm25_chunks)} bm25={bm25 is not None} vdb={vdb is not None}")
+
+    # 预热：先触发一次模型调用把权重加载进内存，避免每条问题都冷启动（这正是之前“卡死/超时”的根因）。
+    # 预热只做一次，后续路由/生成/接地调用走 keep_alive 常驻，速度正常。
+    print("warming up model (first load may take a while on constrained hardware)...")
+    try:
+        app.llm_complete("请只回复“OK”两个字。")
+        print("  warmup done.")
+    except Exception as exc:  # noqa: BLE001
+        print(f"  [WARN] warmup failed: {exc} (continuing anyway)")
 
     rows = evaluate(dataset, vdb, bm25, bm25_chunks, args.top_k, args.provider)
     summary = summarize(rows)

@@ -97,6 +97,15 @@ AI_PROVIDER = os.environ.get("AI_PROVIDER", "ollama").lower()   # ollama | opena
 AI_API_BASE = os.environ.get("AI_API_BASE", OLLAMA_BASE_URL)     # openai 兼容时填 /v1 上级或完整地址
 AI_API_KEY = os.environ.get("AI_API_KEY", "")                   # openai 兼容时填 API Key
 
+# Ollama 单次请求超时（秒）。配合 keep_alive 让模型常驻后，正常调用只需 1~2s；
+# 这里给到 120s 兜底（覆盖偶发慢生成），避免像之前 300s 那样卡住太久。可用 OLLAMA_TIMEOUT 覆盖。
+OLLAMA_TIMEOUT = int(os.environ.get("OLLAMA_TIMEOUT", "120"))
+# 模型常驻时长：避免每条问题都冷启动重新加载（这正是之前评测“卡死/超时”的主因）。
+OLLAMA_KEEP_ALIVE = os.environ.get("OLLAMA_KEEP_ALIVE", "5m")
+# 接地校验这类“辅助型”调用允许更短超时：小模型常因生成冗长 JSON 而变慢，
+# 超时后立即回退到启发式接地（无需模型），不让整轮评测被单次校验拖死。
+AUX_TIMEOUT = int(os.environ.get("AUX_TIMEOUT", "30"))
+
 EMBEDDER = OllamaEmbedder(id=EMBED_MODEL_ID, dimensions=768) if OllamaEmbedder else None
 
 WINDOW_TURNS = 6
@@ -516,6 +525,93 @@ def insert_note_to_vectordb(vdb: Optional[LanceDb], note: Dict[str, Any]) -> int
         return 0
 
 
+# ---------------------------------------------------------------------------
+# 文档批量入库：把 docs/（及可选的 学习笔记/）下的 PDF/Word/PPT/MD/TXT
+# 抽取、切片、写入 notes.jsonl 与向量库。按内容哈希去重，可重复安全运行。
+# ---------------------------------------------------------------------------
+
+def extract_text_from_path(path: Path) -> str:
+    """从磁盘文件路径抽取纯文本（支持 PDF / Word / PPT / MD / TXT）。"""
+    suffix = (path.suffix or "").lower()
+    try:
+        if suffix == ".pdf":
+            from pypdf import PdfReader
+
+            with open(path, "rb") as fh:
+                reader = PdfReader(fh)
+                return "\n".join((p.extract_text() or "") for p in reader.pages)
+        if suffix == ".docx":
+            from docx import Document as DocxDocument
+
+            doc = DocxDocument(str(path))
+            return "\n".join(p.text for p in doc.paragraphs if p.text.strip())
+        if suffix == ".pptx":
+            from pptx import Presentation
+
+            prs = Presentation(str(path))
+            texts: List[str] = []
+            for slide in prs.slides:
+                for shape in slide.shapes:
+                    if hasattr(shape, "text") and shape.text.strip():
+                        texts.append(shape.text)
+            return "\n".join(texts)
+        if suffix in (".txt", ".md"):
+            return path.read_text(encoding="utf-8", errors="ignore")
+    except Exception as exc:
+        print(f"[ingest] extract failed {path.name}: {exc}", flush=True)
+    return ""
+
+
+def ingest_file(path: Path, vdb: Optional[Any] = None) -> Optional[Dict[str, Any]]:
+    """抽取单个文档并写入知识库（notes.jsonl + 向量库），按内容哈希去重。
+
+    返回写入的 note 字典；若内容已存在或抽取为空，返回 None。
+    `source` 统一存为文件名（与现有 notes.jsonl 一致），便于评测按 expected_source 匹配。
+    """
+    path = Path(path)
+    raw = extract_text_from_path(path)
+    text = clean_text(raw)
+    if not text.strip():
+        return None
+    h = content_hash(text)
+    # 去重：已存在相同内容则跳过
+    if NOTES_JSONL.exists():
+        for line in NOTES_JSONL.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                rec = json.loads(line)
+            except Exception:
+                continue
+            if rec.get("content_hash") == h:
+                return None
+    note = build_note_record(text, source=path.name, title=path.stem)
+    note["content_hash"] = h
+    append_note(note)
+    if vdb is not None and EMBEDDER is not None:
+        insert_note_to_vectordb(vdb, note)
+    return note
+
+
+def ingest_directory(directory: str, vdb: Optional[Any] = None) -> int:
+    """批量导入目录下所有文档（递归）。返回新增文档数量。"""
+    d = Path(directory)
+    if not d.exists():
+        return 0
+    exts = {".pdf", ".docx", ".pptx", ".txt", ".md"}
+    count = 0
+    for p in sorted(d.rglob("*")):
+        if p.is_file() and p.suffix.lower() in exts:
+            try:
+                if ingest_file(p, vdb) is not None:
+                    count += 1
+                    print(f"  + ingested: {p.name}", flush=True)
+            except Exception as exc:  # noqa: BLE001
+                print(f"  ! failed: {p.name} ({exc})", flush=True)
+    return count
+
+
 def vector_db_stats() -> Dict[str, Any]:
     stats = {"table_exists": False, "row_count": 0, "error": ""}
     try:
@@ -919,7 +1015,7 @@ def rewrite_query(query: str, session: Dict[str, Any]) -> str:
 【当前问题】
 {original}
 """.strip()
-    rewritten = llm_complete(prompt)
+    rewritten = llm_complete(prompt, timeout=AUX_TIMEOUT, max_tokens=64)
     if not rewritten:
         return original
     sanitized = sanitize_rewritten_query(original, rewritten)
@@ -1063,7 +1159,7 @@ def route_intent(query: str, session: Dict[str, Any]) -> str:
 【用户消息】
 {query}
 """.strip()
-    label = llm_complete(prompt).upper()
+    label = llm_complete(prompt, timeout=AUX_TIMEOUT, max_tokens=8).upper()
     if "KNOWLEDGE" in label:
         return "KNOWLEDGE"
     if "CHAT" in label:
@@ -1085,11 +1181,11 @@ class ChatProvider:
     kind: str = "base"
     model: str = ""
 
-    def complete(self, messages: List[Dict[str, str]]) -> str:
+    def complete(self, messages: List[Dict[str, str]], timeout: Optional[int] = None, max_tokens: Optional[int] = None) -> str:
         raise NotImplementedError
 
-    def stream(self, messages: List[Dict[str, str]]) -> Iterable[str]:
-        for ch in self.complete(messages):
+    def stream(self, messages: List[Dict[str, str]], timeout: Optional[int] = None, max_tokens: Optional[int] = None) -> Iterable[str]:
+        for ch in self.complete(messages, timeout=timeout, max_tokens=max_tokens):
             yield ch
 
 
@@ -1106,23 +1202,49 @@ class OllamaProvider(ChatProvider):
         self.model = model
         self.base_url = base_url.rstrip("/")
 
-    def _request(self, messages: List[Dict[str, str]], stream: bool):
-        payload = {"model": self.model, "messages": messages, "stream": stream}
+    def _request(self, messages: List[Dict[str, str]], stream: bool, timeout: Optional[int] = None, max_tokens: Optional[int] = None):
+        # keep_alive 让模型在多次调用之间常驻显存/内存，避免每条问题都冷启动重新加载。
+        payload: Dict[str, Any] = {
+            "model": self.model,
+            "messages": messages,
+            "stream": stream,
+            "keep_alive": OLLAMA_KEEP_ALIVE,
+        }
+        if max_tokens:
+            payload["options"] = {"num_predict": max_tokens}
         data = json.dumps(payload).encode("utf-8")
         req = urllib.request.Request(
             f"{self.base_url}/api/chat",
             data=data,
             headers={"Content-Type": "application/json"},
         )
-        return _OLLAMA_NO_PROXY.open(req, timeout=120)
+        return _OLLAMA_NO_PROXY.open(req, timeout=timeout if timeout is not None else OLLAMA_TIMEOUT)
 
-    def complete(self, messages: List[Dict[str, str]]) -> str:
-        with self._request(messages, False) as resp:
-            obj = json.loads(resp.read().decode("utf-8"))
-        return (obj.get("message") or {}).get("content", "") or ""
+    def complete(self, messages: List[Dict[str, str]], timeout: Optional[int] = None, max_tokens: Optional[int] = None) -> str:
+        # 仅在“连接类”错误上重试一次；超时/解析错误直接返回空串，由上层走 fallback，避免长时间阻塞。
+        for attempt in range(2):
+            t0 = time.perf_counter()
+            try:
+                with self._request(messages, False, timeout=timeout, max_tokens=max_tokens) as resp:
+                    obj = json.loads(resp.read().decode("utf-8"))
+                content = (obj.get("message") or {}).get("content", "") or ""
+                if attempt == 0:
+                    print(f"[ollama] complete({self.model}) in {time.perf_counter() - t0:.1f}s", flush=True)
+                return content
+            except TimeoutError:
+                print(f"[ollama] complete({self.model}) timeout after {time.perf_counter() - t0:.1f}s", flush=True)
+                return ""
+            except Exception as exc:  # noqa: BLE001
+                if attempt == 0:
+                    time.sleep(1.0)
+                    continue
+                print(f"[ollama] complete({self.model}) failed: {exc}", flush=True)
+                return ""
+        return ""
 
-    def stream(self, messages: List[Dict[str, str]]) -> Iterable[str]:
-        with self._request(messages, True) as resp:
+    def stream(self, messages: List[Dict[str, str]], timeout: Optional[int] = None, max_tokens: Optional[int] = None) -> Iterable[str]:
+        t0 = time.perf_counter()
+        with self._request(messages, True, timeout=timeout, max_tokens=max_tokens) as resp:
             for raw in resp:
                 raw = raw.strip()
                 if not raw:
@@ -1136,6 +1258,7 @@ class OllamaProvider(ChatProvider):
                     yield delta
                 if obj.get("done"):
                     break
+        print(f"[ollama] stream({self.model}) done in {time.perf_counter() - t0:.1f}s", flush=True)
 
 
 class OpenAIProvider(ChatProvider):
@@ -1146,7 +1269,7 @@ class OpenAIProvider(ChatProvider):
         self.base_url = base_url.rstrip("/")
         self.api_key = api_key
 
-    def _request(self, messages: List[Dict[str, str]], stream: bool):
+    def _request(self, messages: List[Dict[str, str]], stream: bool, max_tokens: Optional[int] = None):
         url = self.base_url
         if url.endswith("/chat/completions"):
             pass
@@ -1154,20 +1277,22 @@ class OpenAIProvider(ChatProvider):
             url = url.rstrip("/") + "/chat/completions"
         else:
             url = url.rstrip("/") + "/v1/chat/completions"
-        payload = {"model": self.model, "messages": messages, "stream": stream}
+        payload: Dict[str, Any] = {"model": self.model, "messages": messages, "stream": stream}
+        if max_tokens:
+            payload["max_tokens"] = max_tokens
         data = json.dumps(payload).encode("utf-8")
         headers = {"Content-Type": "application/json"}
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
         return urllib.request.Request(url, data=data, headers=headers)
 
-    def complete(self, messages: List[Dict[str, str]]) -> str:
-        with urllib.request.urlopen(self._request(messages, False), timeout=120) as resp:
+    def complete(self, messages: List[Dict[str, str]], timeout: Optional[int] = None, max_tokens: Optional[int] = None) -> str:
+        with urllib.request.urlopen(self._request(messages, False, max_tokens=max_tokens), timeout=timeout or 120) as resp:
             obj = json.loads(resp.read().decode("utf-8"))
         return (obj.get("choices") or [{}])[0].get("message", {}).get("content", "") or ""
 
-    def stream(self, messages: List[Dict[str, str]]) -> Iterable[str]:
-        with urllib.request.urlopen(self._request(messages, True), timeout=120) as resp:
+    def stream(self, messages: List[Dict[str, str]], timeout: Optional[int] = None, max_tokens: Optional[int] = None) -> Iterable[str]:
+        with urllib.request.urlopen(self._request(messages, True, max_tokens=max_tokens), timeout=timeout or 120) as resp:
             for raw in resp:
                 raw = raw.strip()
                 if not raw or not raw.startswith(b"data:"):
@@ -1215,7 +1340,7 @@ class MockProvider(ChatProvider):
     def __init__(self, model: str = "mock"):
         self.model = model
 
-    def complete(self, messages: List[Dict[str, str]]) -> str:
+    def complete(self, messages: List[Dict[str, str]], timeout: Optional[int] = None, max_tokens: Optional[int] = None) -> str:
         last_user = ""
         for m in reversed(messages):
             if m.get("role") == "user":
@@ -1248,8 +1373,8 @@ class MockProvider(ChatProvider):
             return q or last_user[:40]
         return "[Mock 离线回复] 当前为无模型演示模式，以下为基于上下文的占位回答。"
 
-    def stream(self, messages: List[Dict[str, str]]) -> Iterable[str]:
-        yield from self.complete(messages)
+    def stream(self, messages: List[Dict[str, str]], timeout: Optional[int] = None, max_tokens: Optional[int] = None) -> Iterable[str]:
+        yield from self.complete(messages, timeout=timeout, max_tokens=max_tokens)
 
 
 def build_provider(provider: str, model: str, base_url: str, api_key: str = "") -> ChatProvider:
@@ -1276,14 +1401,14 @@ def get_provider() -> ChatProvider:
     return _PROVIDER_OVERRIDE or CHAT_PROVIDER
 
 
-def llm_complete(prompt: str, system: str = "") -> str:
+def llm_complete(prompt: str, system: str = "", timeout: Optional[int] = None, max_tokens: Optional[int] = None) -> str:
     """统一非流式补全。返回字符串；失败/无输出返回空串（调用点据此走 fallback）。"""
     messages: List[Dict[str, str]] = []
     if system:
         messages.append({"role": "system", "content": system})
     messages.append({"role": "user", "content": prompt})
     try:
-        return get_provider().complete(messages).strip()
+        return get_provider().complete(messages, timeout=timeout, max_tokens=max_tokens).strip()
     except Exception:
         return ""
 
@@ -1460,7 +1585,7 @@ def _model_sufficiency_judge(query: str, retrieved: Sequence[Dict[str, Any]]) ->
         "只输出一个英文单词：SUFFICIENT（足够）或 INSUFFICIENT（不足），不要解释。\n\n"
         f"【用户问题】\n{query}\n\n【召回笔记】\n{snippets}"
     ).strip()
-    label = llm_complete(prompt).upper()
+    label = llm_complete(prompt, timeout=AUX_TIMEOUT, max_tokens=8).upper()
     if "INSUFFICIENT" in label:
         return False
     if "SUFFICIENT" in label:
@@ -1531,11 +1656,11 @@ def _heuristic_grounding(query: str, answer: str, retrieved: Sequence[Dict[str, 
     answer_tokens = set(tokenize(answer))
     note_tokens = set(tokenize(notes_blob))
     if not answer_tokens:
-        return {"grounded": True, "confidence": 0.5, "reason": "启发式：无可比对文本"}
+        return {"grounded": True, "confidence": 0.5, "reason": "启发式：无可比对文本", "method": "heuristic"}
     overlap = answer_tokens & note_tokens
     ratio = len(overlap) / max(len(answer_tokens), 1)
     conf = max(0.0, min(1.0, 0.3 + 0.7 * ratio))
-    return {"grounded": conf >= 0.5, "confidence": conf, "reason": f"启发式：答案与笔记词面重叠率 {ratio:.2f}"}
+    return {"grounded": conf >= 0.5, "confidence": conf, "reason": f"启发式：答案与笔记词面重叠率 {ratio:.2f}", "method": "heuristic"}
 
 
 def grounding_guardian(
@@ -1545,7 +1670,7 @@ def grounding_guardian(
 ) -> Dict[str, Any]:
     """GroundingGuardian：校验回答是否被召回笔记支撑，给出置信度。"""
     if not retrieved:
-        return {"grounded": False, "confidence": 0.0, "reason": "无召回笔记，回答未基于本地知识库支撑"}
+        return {"grounded": False, "confidence": 0.0, "reason": "无召回笔记，回答未基于本地知识库支撑", "method": "empty"}
 
     notes_text = "\n".join(
         f"[{i + 1}] {r.get('text', '')}" for i, r in enumerate(retrieved[:FINAL_TOP_K])
@@ -1559,7 +1684,7 @@ def grounding_guardian(
         "- 不要编造依据\n\n"
         f"【用户问题】\n{query}\n\n【召回笔记】\n{notes_text}\n\n【回答】\n{answer}"
     ).strip()
-    raw = llm_complete(prompt)
+    raw = llm_complete(prompt, timeout=AUX_TIMEOUT, max_tokens=200)
     parsed = _parse_grounding_json(raw) if raw else None
     if parsed is not None:
         try:
@@ -1570,6 +1695,7 @@ def grounding_guardian(
             "grounded": bool(parsed.get("grounded", conf >= 0.5)),
             "confidence": conf,
             "reason": str(parsed.get("reason", ""))[:200],
+            "method": "model",
         }
     return _heuristic_grounding(query, answer, retrieved)
 

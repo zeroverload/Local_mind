@@ -333,6 +333,10 @@ def evaluate_mode(
     rows: List[Dict[str, Any]] = []
     effective_ks = [k for k in RANK_KS if k <= top_k]
 
+    # 检索评测只统计有明确来源的知识类样本：CHAT 闲聊无 expected_source / 关键词，
+    # 空关键词会让 is_relevant 恒真（虚假命中），并把整个语料库当成相关集，污染 Recall@K 等指标。
+    dataset = [s for s in dataset if s.get("expected_source")]
+
     for sample in dataset:
         question = sample["question"]
         expected_keywords = sample.get("expected_keywords", [])
@@ -351,9 +355,11 @@ def evaluate_mode(
             raise ValueError(f"Unsupported mode: {mode}")
         latency = time.perf_counter() - start
 
+        # Recall@K / Precision@K / nDCG@K 的 ground-truth 相关集：用严格口径（来源匹配 且 命中 ≥50% 期望关键词），
+        # 避免把整篇源文档所有片段都当"相关"（否则分母巨大、Recall 被稀释成个位数）。
         relevant_pool = [
             c for c in bm25_chunks
-            if is_relevant(c, expected_keywords, expected_source, keyword_threshold, require_source)
+            if is_relevant(c, expected_keywords, expected_source, 0.5, require_source)
         ]
         retrieval_ok = any(
             is_relevant(item, expected_keywords, expected_source, keyword_threshold, require_source)
@@ -381,7 +387,7 @@ def evaluate_mode(
         rows.append(row)
 
     total = len(rows)
-    return {
+    result = {
         "mode": mode,
         "total": total,
         "retrieval_hit_rate": round(sum(1 for row in rows if row["retrieval_hit"]) / max(total, 1), 4),
@@ -398,6 +404,13 @@ def evaluate_mode(
         ),
         "details": rows,
     }
+    # 升级⑦：将 per-row 的 rank 指标（Recall@K / Precision@K / nDCG@K）聚合进输出，
+    # 否则这些指标只在内存中计算、从不落盘，README 宣称的排序指标会变成空谈。
+    rank_summary = summarize_rows(mode, rows)
+    for key, val in rank_summary.items():
+        if key not in ("mode", "total"):
+            result[key] = val
+    return result
 
 
 def summarize_delta(left: Dict[str, Any], right: Dict[str, Any]) -> Dict[str, float]:

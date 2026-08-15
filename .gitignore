@@ -5,6 +5,8 @@ __pycache__/
 .workbuddy/
 学习笔记/
 .codex
+docs/
+简历项目描述.md
 
 # Virtual envs
 .venv/

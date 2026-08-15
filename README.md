@@ -343,6 +343,21 @@ streamlit run local_mind.py
 - 上传本地 `PDF / DOCX / PPTX` 文件
 - 基于本地笔记提问
 
+### 4. 批量导入 `docs/` 下的文档（可选但推荐）
+
+把学习资料放进 `docs/`（支持 `PDF / DOCX / PPTX / MD / TXT`）后，用一行命令一次性抽取、切片、写入知识库（`notes.jsonl` + LanceDB 向量索引），按内容哈希去重，可重复安全运行：
+
+```bash
+# 导入 docs/ 与 学习笔记/（默认）
+python ingest_docs.py
+# 仅导入 docs/
+python ingest_docs.py --dirs docs
+# 临时无 embedding 模型时，仅写 notes.jsonl、跳过向量库
+python ingest_docs.py --no-vector
+```
+
+> 导入前请确保 Ollama 在运行（向量化依赖 `embeddinggemma`）。本项目 `docs/` 已内置 30+ 篇 Java 并发 / Redis / MySQL / MQ / JVM / Spring 学习笔记示例。
+
 ### Windows 原生运行
 
 若 Python 与 Ollama 装在 Windows（非 WSL），直接在项目目录用终端/PowerShell：
@@ -400,8 +415,48 @@ flowchart LR
 
 **支持指标**
 
-- 检索层（`retrieval_eval.py`）：检索命中率、源命中率、`Recall@K`（K∈{1,3,5}）、`Precision@K`、`nDCG@K`、`MRR`、平均延迟、平均检索块、向量贡献率、回退使用率。
-- 端到端（`answer_quality_eval.py`）：意图分布 / 路由准确率、检索命中率、接地率 `grounded_rate`、平均置信度 `avg_confidence`、答案关键词命中率、平均延迟。
+- 检索层（`retrieval_eval.py`，仅统计**知识类样本**）：检索命中率、源命中率、`Recall@K`（K∈{1,3,5}，相关集取"来源匹配且命中 ≥50% 关键词"的严格口径）、`Precision@K`、`nDCG@K`、`MRR`、平均延迟、平均检索块、向量贡献率、回退使用率。
+- 端到端（`answer_quality_eval.py`）：意图分布 / 路由准确率、检索命中率、接地率 `grounded_rate`、**模型接地率 `model_grounding_rate`（接地校验由模型完成而非启发式回退的比例）**、平均置信度 `avg_confidence`、答案关键词命中率、平均端到端延迟（含路由+检索+生成+接地，模型需预热）。
+
+### 最新评测结果（自动生成）
+
+> 由 `bash tmp/run_eval.sh` 或 `run_eval_windows.bat` 一键填充：先跑 `--provider mock` 离线自检，再跑 `ollama` 真实评测，最后把数字写回本区块。手动运行前为占位。
+>
+
+
+<!-- EVAL_RESULTS_START -->
+> 自动生成于 2026-08-14 20:19。检索层取 `pipeline` 模式（混合检索 + 查询重写），K 随 top-k 自动裁剪。
+
+**端到端回答质量（provider=openai）**
+
+| 指标 | 数值 |
+| --- | --- |
+| 样本数（知识类/总） | 89 / 104 |
+| 路由准确率 | 100.00% |
+| 检索命中率（知识类） | 97.75% |
+| 接地率 grounded_rate（知识类） | 97.75% |
+| 模型接地率（非启发式回退） | 94.38% |
+| 平均置信度 | 0.9521 |
+| 答案关键词命中率 | 93.73% |
+| 平均延迟（知识类） | 57.0685 s |
+| 意图分布 | KNOWLEDGE:89 / CHAT:15 |
+
+**检索层（mode=pipeline，知识类样本数=89）**
+
+| 指标 | 数值 |
+| --- | --- |
+| 检索命中率 | 95.51% |
+| 源命中率 | 96.63% |
+| MRR | 0.8577 |
+| Recall@1 | 12.48% |
+| Recall@3 | 39.41% |
+| nDCG@1 | 0.6854 |
+| nDCG@3 | 0.6890 |
+| Precision@1 | 68.54% |
+| Precision@3 | 67.79% |
+| 平均延迟 | 7.6568 s |
+
+<!-- EVAL_RESULTS_END -->
 
 **推荐数据集格式**（`test/eval_dataset.json`）：
 

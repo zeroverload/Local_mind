@@ -1,136 +1,1249 @@
 [
   {
-    "category": "direct",
-    "question": "JMM 主要解决什么问题？",
-    "expected_keywords": ["可性", "原性", "有序性"],
-    "expected_source": "Java并发编程面试题.pdf"
-  },
-  {
-    "category": "direct",
-    "question": "volatile 主要解决什么问题？",
-    "expected_keywords": ["可性", "主内存", "缓存失效"],
-    "expected_source": "Java并发编程面试题.pdf"
-  },
-  {
-    "category": "context_dependent",
-    "session_summary": "最近一直在讨论 volatile 的作用、可见性以及它在并发里的局限，尤其在说它解决不了 i++ 这类复合操作。",
-    "session_messages": [
-      {
-        "role": "user",
-        "content": "前面说 volatile 主要解决的是可见性，不是所有线程安全问题。"
-      },
-      {
-        "role": "assistant",
-        "content": "对，像 i++ 这种读改写组合操作，它并不能靠自己保证正确。"
-      }
+    "category": "concurrency",
+    "question": "Java 并发编程面试常考哪些知识点？",
+    "expected_keywords": [
+      "并发",
+      "线程",
+      "锁",
+      "面试"
     ],
-    "question": "那前面这个为什么搞不定 i++？",
-    "expected_keywords": ["i++", "读", "写回"],
-    "expected_source": "Java并发编程面试题.pdf"
+    "expected_source": "Java并发编程面试题.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
   },
   {
-    "category": "direct",
-    "question": "synchronized 或 Lock 能保证什么？",
-    "expected_keywords": ["原性", "同时间只有个线程", "不会被打断"],
-    "expected_source": "Java并发编程面试题.pdf"
-  },
-  {
-    "category": "long_tail",
-    "question": "Java 多线程开发里，除了共享变量竞争，还得额外注意哪些协作和资源管理问题？",
-    "expected_keywords": ["线程安全", "线程间通信", "线程池"],
-    "expected_source": "Java并发编程面试题.pdf"
-  },
-  {
-    "category": "long_tail",
-    "question": "JVM 里创建出来的线程，底层和宿主机线程模型到底是什么关系？",
-    "expected_keywords": ["pthread_create", "1 对 1", "操作系统线程"],
-    "expected_source": "Java并发编程面试题.pdf"
-  },
-  {
-    "category": "long_tail",
-    "question": "如果我要避免并发更新把数据搞乱，常见的保证一致性的手段都有哪些？",
-    "expected_keywords": ["事务管理", "锁机制", "版本控制"],
-    "expected_source": "Java并发编程面试题.pdf"
-  },
-  {
-    "category": "long_tail",
-    "question": "Java 里启动并发任务通常有哪些写法，除了直接 new Thread 之外还有哪些？",
-    "expected_keywords": ["继承Thread类", "实现Runnable", "实现Callable", "线程池"],
-    "expected_source": "Java并发编程面试题.pdf"
-  },
-  {
-    "category": "complex",
-    "session_summary": "上一轮在对比线程阻塞相关 API，重点提到了 sleep 和 wait 都会让线程暂停。",
-    "session_messages": [
-      {
-        "role": "user",
-        "content": "sleep 和 wait 都会让线程停一下。"
-      },
-      {
-        "role": "assistant",
-        "content": "是，但它们背后的归属类、锁行为和被唤醒方式并不一样。"
-      }
+    "category": "concurrency",
+    "question": "JMM 解决了哪三大问题？",
+    "expected_keywords": [
+      "可见性",
+      "原子性",
+      "有序性"
     ],
-    "question": "这俩在归属类、锁行为和被唤醒方式上到底差在哪？",
-    "expected_keywords": ["Thread类", "Object类", "释放锁", "notify"],
-    "expected_source": "Java并发编程面试题.pdf"
+    "expected_source": "第 02 篇：JMM-并发三大问题的根源.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
   },
   {
-    "category": "context_dependent",
-    "session_summary": "前文一直在讨论双重检查锁单例，以及 synchronized 保证创建过程的线程安全。",
-    "session_messages": [
-      {
-        "role": "user",
-        "content": "双重检查锁里不是已经有 synchronized 了吗？"
-      },
-      {
-        "role": "assistant",
-        "content": "有，但那个实例字段通常还会再加一个修饰符。"
-      }
+    "category": "concurrency",
+    "question": "synchronized 的锁升级过程是怎样的？",
+    "expected_keywords": [
+      "偏向锁",
+      "轻量级锁",
+      "重量级锁"
     ],
-    "question": "那这里少了那个修饰符会出什么问题？",
-    "expected_keywords": ["指令重排序", "可性", "未完全初始化"],
-    "expected_source": "Java并发编程面试题.pdf"
+    "expected_source": "第 03 篇：synchronized-从无锁到重量级锁.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
   },
   {
-    "category": "context_dependent",
-    "session_summary": "现在讨论的是多个线程之间的协作和等待机制。",
-    "session_messages": [
-      {
-        "role": "user",
-        "content": "我想让几个线程并发跑，但后面还有一个必须等它们都结束。"
-      },
-      {
-        "role": "assistant",
-        "content": "这种通常要用一个并发同步工具来做汇合等待。"
-      }
+    "category": "concurrency",
+    "question": "volatile 能保证原子性吗？",
+    "expected_keywords": [
+      "可见性",
+      "原子性",
+      "内存屏障"
     ],
-    "question": "那这种汇合等待一般用哪个并发工具？",
-    "expected_keywords": ["CountDownLatch", "countDown", "await"],
-    "expected_source": "Java并发编程面试题.pdf"
+    "expected_source": "第 04 篇：volatile-轻量级的可见性保证.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
   },
   {
-    "category": "long_tail",
-    "question": "并发里那个讲主内存和工作内存交互规则的模型，核心是在处理哪三类问题？",
-    "expected_keywords": ["可性", "原性", "有序性"],
-    "expected_source": "Java并发编程面试题.pdf"
+    "category": "concurrency",
+    "question": "CAS 有什么缺点？ABA 问题怎么解决？",
+    "expected_keywords": [
+      "ABA",
+      "自旋",
+      "版本号"
+    ],
+    "expected_source": "第 05 篇：CAS-乐观锁的底层武器.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
   },
   {
-    "category": "long_tail",
-    "question": "如果不想频繁创建销毁线程，又希望任务能排队和复用工作线程，通常会推荐哪种机制？",
-    "expected_keywords": ["线程池", "任务排队", "复用"],
-    "expected_source": "Java并发编程面试题.pdf"
+    "category": "concurrency",
+    "question": "AQS 的核心思想是什么？",
+    "expected_keywords": [
+      "AQS",
+      " state",
+      "CLH",
+      "队列"
+    ],
+    "expected_source": "第 06 篇：AQS-所有锁的骨架.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
   },
   {
-    "category": "complex",
-    "question": "那个能同时保证创建时互斥、又避免把半初始化对象暴露出去的单例写法，关键依赖哪两个并发手段配合？",
-    "expected_keywords": ["synchronized", "volatile", "未完全初始化"],
-    "expected_source": "Java并发编程面试题.pdf"
+    "category": "concurrency",
+    "question": "ReentrantLock 和 synchronized 有什么区别？",
+    "expected_keywords": [
+      "可中断",
+      "公平锁",
+      "Condition"
+    ],
+    "expected_source": "第 07 篇：ReentrantLock-AQS 的最佳实践.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
   },
   {
-    "category": "complex",
-    "question": "两个线程都对同一个整数各执行 50 次自增，在没有同步保护时最后结果为什么不一定是 100，范围可能落在哪？",
-    "expected_keywords": ["50", "100", "num++", "不是原操作"],
-    "expected_source": "Java并发编程面试题.pdf"
+    "category": "concurrency",
+    "question": "线程池的核心参数有哪些？",
+    "expected_keywords": [
+      "核心线程",
+      "队列",
+      "最大线程",
+      "拒绝策略"
+    ],
+    "expected_source": "第 08 篇：线程池-并发的基础设施.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "concurrency",
+    "question": "ThreadLocal 为什么会内存泄漏？",
+    "expected_keywords": [
+      "ThreadLocal",
+      "弱引用",
+      "内存泄漏"
+    ],
+    "expected_source": "第 09 篇：ThreadLocal-线程的专属抽屉.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "concurrency",
+    "question": "如何用 Redis 实现分布式锁？",
+    "expected_keywords": [
+      "分布式锁",
+      "SETNX",
+      "过期时间"
+    ],
+    "expected_source": "第 10 篇：分布式锁-从单机到分布式的跨越.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "redis",
+    "question": "Redis 为什么这么快？",
+    "expected_keywords": [
+      "内存",
+      "单线程",
+      "IO多路复用"
+    ],
+    "expected_source": "第 11 篇：Redis 数据结构-凭什么这么快.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "redis",
+    "question": "Redis 的 RDB 和 AOF 有什么区别？",
+    "expected_keywords": [
+      "RDB",
+      "AOF",
+      "持久化"
+    ],
+    "expected_source": "第 12 篇：Redis 持久化-数据不丢的秘密.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "redis",
+    "question": "缓存穿透、击穿、雪崩分别是什么？怎么解决？",
+    "expected_keywords": [
+      "穿透",
+      "击穿",
+      "雪崩",
+      "布隆过滤器"
+    ],
+    "expected_source": "第 13 篇：缓存三大问题-击穿、穿透、雪崩.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "redis",
+    "question": "如何保证缓存和数据库的一致性？",
+    "expected_keywords": [
+      "一致性",
+      "延迟双删",
+      "更新"
+    ],
+    "expected_source": "第 14 篇：缓存一致性-保证不了的真相.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "redis",
+    "question": "Redis 集群有哪几种模式？",
+    "expected_keywords": [
+      "主从",
+      "哨兵",
+      "Cluster"
+    ],
+    "expected_source": "第 15 篇：Redis 集群-主从、哨兵、Cluster.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "mysql",
+    "question": "为什么 MySQL 用 B+ 树做索引？",
+    "expected_keywords": [
+      "B+树",
+      "磁盘",
+      "叶子节点"
+    ],
+    "expected_source": "第 16 篇：MySQL 索引-B+树为什么能这么快.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "mysql",
+    "question": "事务的 ACID 分别靠什么保证？",
+    "expected_keywords": [
+      "原子性",
+      "一致性",
+      "隔离性",
+      "持久性"
+    ],
+    "expected_source": "第 17 篇：MySQL 事务-ACID 背后的代价.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "mysql",
+    "question": "MVCC 是怎么实现读不加锁的？",
+    "expected_keywords": [
+      "MVCC",
+      "版本链",
+      "ReadView",
+      "undo log"
+    ],
+    "expected_source": "第 18 篇：MVCC-读不加锁的秘密.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "mysql",
+    "question": "binlog、redo log、undo log 分别有什么用？",
+    "expected_keywords": [
+      "binlog",
+      "redo",
+      "undo",
+      "日志"
+    ],
+    "expected_source": "第 19 篇：MySQL 三大日志-binlog、redo、undo.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "mysql",
+    "question": "一条 SQL 在 MySQL 里是怎么执行的？",
+    "expected_keywords": [
+      "连接器",
+      "优化器",
+      "执行器",
+      "存储引擎"
+    ],
+    "expected_source": "第 20 篇：SQL 执行流程-一条 SQL 的完整旅程.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "mq",
+    "question": "如何保证消息不丢失？",
+    "expected_keywords": [
+      "可靠",
+      "确认",
+      "持久化"
+    ],
+    "expected_source": "第 21 篇：消息可靠性-生产者到消费者全链路.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "mq",
+    "question": "消费者重复消费怎么处理？",
+    "expected_keywords": [
+      "幂等",
+      "去重",
+      "重复"
+    ],
+    "expected_source": "第 22 篇：消息幂等性-重复消费怎么办.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "mq",
+    "question": "如何保证消息顺序消费？",
+    "expected_keywords": [
+      "顺序",
+      "分区",
+      "队列"
+    ],
+    "expected_source": "第 23 篇：消息顺序性-保证不了的真相.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "mq",
+    "question": "Kafka 为什么吞吐量这么高？",
+    "expected_keywords": [
+      "Kafka",
+      "顺序写",
+      "零拷贝",
+      "批量"
+    ],
+    "expected_source": "第 24 篇：Kafka 深度-为什么 Kafka 这么快.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "mq",
+    "question": "RocketMQ 适合什么业务场景？",
+    "expected_keywords": [
+      "RocketMQ",
+      "事务消息",
+      "电商"
+    ],
+    "expected_source": "第 25 篇：RocketMQ-电商场景的首选.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "mq",
+    "question": "RabbitMQ、Kafka、RocketMQ 怎么选型？",
+    "expected_keywords": [
+      "选型",
+      "RabbitMQ",
+      "Kafka",
+      "RocketMQ"
+    ],
+    "expected_source": "第 26 篇：RabbitMQ 与 MQ 选型-三大 MQ 怎么选.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "jvm",
+    "question": "JVM 内存结构分为哪几部分？",
+    "expected_keywords": [
+      "堆",
+      "栈",
+      "方法区",
+      "程序计数器"
+    ],
+    "expected_source": "第 27 篇：JVM 内存结构-Java 程序运行时数据存在哪 (1).pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "jvm",
+    "question": "常见的垃圾回收算法有哪些？",
+    "expected_keywords": [
+      "标记清除",
+      "复制",
+      "标记整理",
+      "GC"
+    ],
+    "expected_source": "第 28 篇：垃圾回收-JVM 怎么打扫卫生.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "jvm",
+    "question": "双亲委派模型是什么？",
+    "expected_keywords": [
+      "双亲委派",
+      "类加载器",
+      "Bootstrap"
+    ],
+    "expected_source": "第 29 篇：类加载与双亲委派-class 文件怎么进 JVM.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "spring",
+    "question": "Spring Bean 的生命周期是怎样的？",
+    "expected_keywords": [
+      "Bean",
+      "初始化",
+      "后置处理器",
+      "销毁"
+    ],
+    "expected_source": "第 30 篇：Spring Bean 生命周期-Spring 怎么养一个 Bean.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "spring",
+    "question": "Spring 怎么解决循环依赖？",
+    "expected_keywords": [
+      "循环依赖",
+      "三级缓存",
+      "提前暴露"
+    ],
+    "expected_source": "第 31 篇：循环依赖-Spring 怎么解决鸡生蛋蛋生鸡.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "spring",
+    "question": "Spring AOP 的实现原理是什么？",
+    "expected_keywords": [
+      "AOP",
+      "动态代理",
+      "切面",
+      "JDK",
+      "CGLIB"
+    ],
+    "expected_source": "第 32 篇：AOP 与动态代理-Spring 最强大的扩展机制.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "concurrency",
+    "question": "Java 并发编程中多线程有哪些基础知识点？",
+    "expected_keywords": [
+      "多线程",
+      "线程",
+      "并发"
+    ],
+    "expected_source": "Java并发编程面试题.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "concurrency",
+    "question": "线程安全问题是怎么产生的？",
+    "expected_keywords": [
+      "线程",
+      "共享",
+      "安全"
+    ],
+    "expected_source": "Java并发编程面试题.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "concurrency",
+    "question": "为什么要有 JMM？",
+    "expected_keywords": [
+      "JMM",
+      "内存模型",
+      "跨平台"
+    ],
+    "expected_source": "第 02 篇：JMM-并发三大问题的根源.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "concurrency",
+    "question": "JMM 的主要特性有哪些？",
+    "expected_keywords": [
+      "JMM",
+      "有序性",
+      "内存模型"
+    ],
+    "expected_source": "第 02 篇：JMM-并发三大问题的根源.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "concurrency",
+    "question": "为什么要做锁升级？",
+    "expected_keywords": [
+      "偏向锁",
+      "锁升级",
+      "监视器"
+    ],
+    "expected_source": "第 03 篇：synchronized-从无锁到重量级锁.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "concurrency",
+    "question": "synchronized 和 CAS 有什么区别？",
+    "expected_keywords": [
+      "synchronized",
+      "CAS",
+      "锁"
+    ],
+    "expected_source": "第 03 篇：synchronized-从无锁到重量级锁.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "concurrency",
+    "question": "volatile 和 synchronized 有什么区别？",
+    "expected_keywords": [
+      "volatile",
+      "synchronized",
+      "锁"
+    ],
+    "expected_source": "第 04 篇：volatile-轻量级的可见性保证.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "concurrency",
+    "question": "volatile 适合什么场景？",
+    "expected_keywords": [
+      "volatile",
+      "synchronized",
+      "内存"
+    ],
+    "expected_source": "第 04 篇：volatile-轻量级的可见性保证.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "concurrency",
+    "question": "CAS 的实现原理是什么？",
+    "expected_keywords": [
+      "CAS",
+      "AtomicInteger",
+      "乐观锁"
+    ],
+    "expected_source": "第 05 篇：CAS-乐观锁的底层武器.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "concurrency",
+    "question": "CAS 竞争激烈时会有什么问题？",
+    "expected_keywords": [
+      "CAS",
+      "自旋",
+      "原子"
+    ],
+    "expected_source": "第 05 篇：CAS-乐观锁的底层武器.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "concurrency",
+    "question": "AQS 是怎么实现线程排队的？",
+    "expected_keywords": [
+      "AQS",
+      "队列",
+      "等待"
+    ],
+    "expected_source": "第 06 篇：AQS-所有锁的骨架.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "concurrency",
+    "question": "AQS 依赖哪些基本机制？",
+    "expected_keywords": [
+      "AQS",
+      "CAS",
+      "state"
+    ],
+    "expected_source": "第 06 篇：AQS-所有锁的骨架.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "concurrency",
+    "question": "ReentrantLock 的可重入是怎么实现的？",
+    "expected_keywords": [
+      "ReentrantLock",
+      "AQS",
+      "重入"
+    ],
+    "expected_source": "第 07 篇：ReentrantLock-AQS 的最佳实践.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "concurrency",
+    "question": "线程池的执行流程是怎样的？",
+    "expected_keywords": [
+      "核心线程",
+      "队列",
+      "拒绝策略"
+    ],
+    "expected_source": "第 08 篇：线程池-并发的基础设施.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "concurrency",
+    "question": "线程池的拒绝策略有哪些？",
+    "expected_keywords": [
+      "拒绝策略",
+      "线程池",
+      "队列"
+    ],
+    "expected_source": "第 08 篇：线程池-并发的基础设施.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "concurrency",
+    "question": "ThreadLocal 的实现原理是什么？",
+    "expected_keywords": [
+      "ThreadLocal",
+      "线程",
+      "变量"
+    ],
+    "expected_source": "第 09 篇：ThreadLocal-线程的专属抽屉.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "concurrency",
+    "question": "ThreadLocal 怎么解决数据隔离？",
+    "expected_keywords": [
+      "ThreadLocal",
+      "线程",
+      "隔离"
+    ],
+    "expected_source": "第 09 篇：ThreadLocal-线程的专属抽屉.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "concurrency",
+    "question": "分布式锁的加锁思路是什么？",
+    "expected_keywords": [
+      "分布式锁",
+      "SETNX",
+      "Redis"
+    ],
+    "expected_source": "第 10 篇：分布式锁-从单机到分布式的跨越.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "concurrency",
+    "question": "分布式锁的锁过期问题怎么处理？",
+    "expected_keywords": [
+      "分布式锁",
+      "过期",
+      "Redis"
+    ],
+    "expected_source": "第 10 篇：分布式锁-从单机到分布式的跨越.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "redis",
+    "question": "Redis 有哪些数据结构？",
+    "expected_keywords": [
+      "Redis",
+      "数据结构",
+      "String"
+    ],
+    "expected_source": "第 11 篇：Redis 数据结构-凭什么这么快.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "redis",
+    "question": "Redis 的 RDB 持久化是什么？",
+    "expected_keywords": [
+      "RDB",
+      "快照",
+      "持久化"
+    ],
+    "expected_source": "第 12 篇：Redis 持久化-数据不丢的秘密.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "redis",
+    "question": "Redis 的 AOF 持久化是什么？",
+    "expected_keywords": [
+      "AOF",
+      "日志",
+      "持久化"
+    ],
+    "expected_source": "第 12 篇：Redis 持久化-数据不丢的秘密.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "redis",
+    "question": "缓存击穿怎么解决？",
+    "expected_keywords": [
+      "击穿",
+      "缓存",
+      "过期"
+    ],
+    "expected_source": "第 13 篇：缓存三大问题-击穿、穿透、雪崩.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "redis",
+    "question": "缓存穿透怎么解决？",
+    "expected_keywords": [
+      "穿透",
+      "缓存",
+      "不存在"
+    ],
+    "expected_source": "第 13 篇：缓存三大问题-击穿、穿透、雪崩.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "redis",
+    "question": "更新数据库后应该先删缓存还是先更新缓存？",
+    "expected_keywords": [
+      "缓存",
+      "数据库",
+      "一致性"
+    ],
+    "expected_source": "第 14 篇：缓存一致性-保证不了的真相.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "redis",
+    "question": "Redis 主从复制是怎么工作的？",
+    "expected_keywords": [
+      "主从",
+      "复制",
+      "Redis"
+    ],
+    "expected_source": "第 15 篇：Redis 集群-主从、哨兵、Cluster.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "redis",
+    "question": "Redis 哨兵有什么作用？",
+    "expected_keywords": [
+      "哨兵",
+      "主从",
+      "Redis"
+    ],
+    "expected_source": "第 15 篇：Redis 集群-主从、哨兵、Cluster.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "mysql",
+    "question": "为什么不用红黑树做索引？",
+    "expected_keywords": [
+      "B+树",
+      "红黑树",
+      "索引"
+    ],
+    "expected_source": "第 16 篇：MySQL 索引-B+树为什么能这么快.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "mysql",
+    "question": "什么是回表？覆盖索引怎么避免？",
+    "expected_keywords": [
+      "索引",
+      "回表",
+      "覆盖"
+    ],
+    "expected_source": "第 16 篇：MySQL 索引-B+树为什么能这么快.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "mysql",
+    "question": "事务的隔离级别有哪些？",
+    "expected_keywords": [
+      "隔离",
+      "事务",
+      "读已提交"
+    ],
+    "expected_source": "第 17 篇：MySQL 事务-ACID 背后的代价.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "mysql",
+    "question": "事务的隔离性是怎么实现的？",
+    "expected_keywords": [
+      "隔离性",
+      "事务",
+      "加锁"
+    ],
+    "expected_source": "第 17 篇：MySQL 事务-ACID 背后的代价.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "mysql",
+    "question": "MVCC 的多版本是怎么存储的？",
+    "expected_keywords": [
+      "MVCC",
+      "版本",
+      "undo"
+    ],
+    "expected_source": "第 18 篇：MVCC-读不加锁的秘密.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "mysql",
+    "question": "ReadView 的作用是什么？",
+    "expected_keywords": [
+      "ReadView",
+      "MVCC",
+      "版本"
+    ],
+    "expected_source": "第 18 篇：MVCC-读不加锁的秘密.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "mysql",
+    "question": "redo log 保证的是什么？",
+    "expected_keywords": [
+      "redo",
+      "崩溃恢复",
+      "日志"
+    ],
+    "expected_source": "第 19 篇：MySQL 三大日志-binlog、redo、undo.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "mysql",
+    "question": "binlog 和 redo log 有什么区别？",
+    "expected_keywords": [
+      "binlog",
+      "redo",
+      "日志"
+    ],
+    "expected_source": "第 19 篇：MySQL 三大日志-binlog、redo、undo.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "mysql",
+    "question": "SQL 执行的步骤有哪些？",
+    "expected_keywords": [
+      "SQL",
+      "解析",
+      "优化"
+    ],
+    "expected_source": "第 20 篇：SQL 执行流程-一条 SQL 的完整旅程.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "mysql",
+    "question": "优化器在 SQL 执行中做什么？",
+    "expected_keywords": [
+      "优化器",
+      "SQL",
+      "执行"
+    ],
+    "expected_source": "第 20 篇：SQL 执行流程-一条 SQL 的完整旅程.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "mq",
+    "question": "消息从生产者到消费者怎么保证不丢？",
+    "expected_keywords": [
+      "消息",
+      "确认",
+      "持久化"
+    ],
+    "expected_source": "第 21 篇：消息可靠性-生产者到消费者全链路.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "mq",
+    "question": "消息幂等有哪几种实现方案？",
+    "expected_keywords": [
+      "幂等",
+      "消息",
+      "消费"
+    ],
+    "expected_source": "第 22 篇：消息幂等性-重复消费怎么办.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "mq",
+    "question": "消息顺序性为什么难保证？",
+    "expected_keywords": [
+      "顺序",
+      "消息",
+      "队列"
+    ],
+    "expected_source": "第 23 篇：消息顺序性-保证不了的真相.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "mq",
+    "question": "Kafka 的架构包含哪些组件？",
+    "expected_keywords": [
+      "Kafka",
+      "topic",
+      "partition"
+    ],
+    "expected_source": "第 24 篇：Kafka 深度-为什么 Kafka 这么快.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "mq",
+    "question": "Kafka 的零拷贝是什么？",
+    "expected_keywords": [
+      "Kafka",
+      "零拷贝",
+      "PageCache"
+    ],
+    "expected_source": "第 24 篇：Kafka 深度-为什么 Kafka 这么快.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "mq",
+    "question": "RocketMQ 和 Kafka 有什么区别？",
+    "expected_keywords": [
+      "RocketMQ",
+      "Kafka",
+      "事务消息"
+    ],
+    "expected_source": "第 25 篇：RocketMQ-电商场景的首选.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "mq",
+    "question": "RabbitMQ 的交换机是什么？",
+    "expected_keywords": [
+      "RabbitMQ",
+      "交换机",
+      "消息"
+    ],
+    "expected_source": "第 26 篇：RabbitMQ 与 MQ 选型-三大 MQ 怎么选.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "jvm",
+    "question": "对象 new 出来存在 JVM 的哪里？",
+    "expected_keywords": [
+      "堆",
+      "JVM",
+      "对象"
+    ],
+    "expected_source": "第 27 篇：JVM 内存结构-Java 程序运行时数据存在哪 (1).pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "jvm",
+    "question": "JVM 的方法区和栈各存什么？",
+    "expected_keywords": [
+      "方法区",
+      "栈",
+      "JVM"
+    ],
+    "expected_source": "第 27 篇：JVM 内存结构-Java 程序运行时数据存在哪 (1).pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "jvm",
+    "question": "怎么判断对象是不是垃圾？",
+    "expected_keywords": [
+      "可达性分析",
+      "引用",
+      "GC"
+    ],
+    "expected_source": "第 28 篇：垃圾回收-JVM 怎么打扫卫生.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "jvm",
+    "question": "G1 和 CMS 有什么区别？",
+    "expected_keywords": [
+      "G1",
+      "CMS",
+      "GC"
+    ],
+    "expected_source": "第 28 篇：垃圾回收-JVM 怎么打扫卫生.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "jvm",
+    "question": "类加载过程分为哪几步？",
+    "expected_keywords": [
+      "类加载",
+      "加载",
+      "JVM"
+    ],
+    "expected_source": "第 29 篇：类加载与双亲委派-class 文件怎么进 JVM.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "jvm",
+    "question": "为什么要双亲委派？",
+    "expected_keywords": [
+      "双亲委派",
+      "类加载器",
+      "安全"
+    ],
+    "expected_source": "第 29 篇：类加载与双亲委派-class 文件怎么进 JVM.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "spring",
+    "question": "Spring 是怎么创建 Bean 的？",
+    "expected_keywords": [
+      "Bean",
+      "Spring",
+      "创建"
+    ],
+    "expected_source": "第 30 篇：Spring Bean 生命周期-Spring 怎么养一个 Bean.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "spring",
+    "question": "Spring 的三级缓存分别存什么？",
+    "expected_keywords": [
+      "三级缓存",
+      "循环依赖",
+      "代理"
+    ],
+    "expected_source": "第 31 篇：循环依赖-Spring 怎么解决鸡生蛋蛋生鸡.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "spring",
+    "question": "JDK 动态代理和 CGLIB 有什么区别？",
+    "expected_keywords": [
+      "JDK",
+      "CGLIB",
+      "动态代理"
+    ],
+    "expected_source": "第 32 篇：AOP 与动态代理-Spring 最强大的扩展机制.pdf",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "project",
+    "question": "Local Mind 的评测脚本入口是什么？",
+    "expected_keywords": [
+      "retrieval_eval",
+      "评估",
+      "local_mind"
+    ],
+    "expected_source": "LocalMind_从0到1项目笔记.md",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "project",
+    "question": "Local Mind 的知识库是怎么入库的？",
+    "expected_keywords": [
+      "local_mind",
+      "入库",
+      "向量"
+    ],
+    "expected_source": "LocalMind_从0到1项目笔记.md",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "project",
+    "question": "Local Mind 项目有哪些评测指标？",
+    "expected_keywords": [
+      "评测",
+      "指标",
+      "RAG"
+    ],
+    "expected_source": "LocalMind_面试36问标准回答.md",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "project",
+    "question": "Local Mind 是怎么做混合检索的？",
+    "expected_keywords": [
+      "检索",
+      "RAG",
+      "向量"
+    ],
+    "expected_source": "LocalMind_面试36问标准回答.md",
+    "require_source": true,
+    "keyword_threshold": 0.3,
+    "expected_intent": "KNOWLEDGE"
+  },
+  {
+    "category": "chat",
+    "question": "你好",
+    "expected_intent": "CHAT"
+  },
+  {
+    "category": "chat",
+    "question": "谢谢你的解答",
+    "expected_intent": "CHAT"
+  },
+  {
+    "category": "chat",
+    "question": "你能帮我做什么？",
+    "expected_intent": "CHAT"
+  },
+  {
+    "category": "chat",
+    "question": "早上好呀",
+    "expected_intent": "CHAT"
+  },
+  {
+    "category": "chat",
+    "question": "今天天气真不错",
+    "expected_intent": "CHAT"
+  },
+  {
+    "category": "chat",
+    "question": "讲一个关于程序员的笑话",
+    "expected_intent": "CHAT"
+  },
+  {
+    "category": "chat",
+    "question": "你是谁开发的？",
+    "expected_intent": "CHAT"
+  },
+  {
+    "category": "chat",
+    "question": "辛苦了，先休息一下吧",
+    "expected_intent": "CHAT"
+  },
+  {
+    "category": "chat",
+    "question": "好的",
+    "expected_intent": "CHAT"
+  },
+  {
+    "category": "chat",
+    "question": "再见",
+    "expected_intent": "CHAT"
+  },
+  {
+    "category": "chat",
+    "question": "拜拜",
+    "expected_intent": "CHAT"
+  },
+  {
+    "category": "chat",
+    "question": "嗯嗯，明白了",
+    "expected_intent": "CHAT"
+  },
+  {
+    "category": "chat",
+    "question": "没事了",
+    "expected_intent": "CHAT"
+  },
+  {
+    "category": "chat",
+    "question": "帮了大忙了",
+    "expected_intent": "CHAT"
+  },
+  {
+    "category": "chat",
+    "question": "明天见",
+    "expected_intent": "CHAT"
   }
 ]
